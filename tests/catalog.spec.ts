@@ -3,6 +3,8 @@ import { mockBusyRange, mockCategories, mockEquipment, mockEquipmentList } from 
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/categories', (route) => route.fulfill({ json: mockCategories }));
+  await page.route(`**/api/equipment/${mockEquipment[3].id}`, (route) => route.fulfill({ json: mockEquipment[3] }));
+  await page.route(`**/api/equipment/${mockEquipment[3].id}/busy-ranges`, (route) => route.fulfill({ json: [] }));
   await page.route('**/api/equipment?*', (route) =>
     route.fulfill({ json: mockEquipmentList(new URL(route.request().url()).searchParams) }),
   );
@@ -100,7 +102,7 @@ test.describe('каталог на 1440 px', () => {
     await expect(page.getByRole('heading', { name: mockEquipment[10].title })).toBeVisible();
     await page.getByRole('link', { name: `Подробнее: ${mockEquipment[3].title}` }).click();
     await expect(page).toHaveURL(new RegExp(`/equipment/${mockEquipment[3].id}\\?from=${mockBusyRange.start_date}&to=${mockBusyRange.start_date}$`));
-    await expect(page.getByRole('heading', { name: 'Карточка оборудования' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: mockEquipment[3].title })).toBeVisible();
     await page.goBack();
     await expect(filters.getByLabel('Электроинструменты')).toBeChecked();
     await expect(filters.getByLabel('Дата начала')).toHaveValue(mockBusyRange.start_date);

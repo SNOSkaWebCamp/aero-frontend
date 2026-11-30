@@ -30,7 +30,7 @@ export const mockEquipment: Equipment[] = examples.map(([title, category_id, pri
   id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
   owner_id: '00000000-0000-4000-8000-000000000099',
   title,
-  description: null,
+  description: index === 0 ? 'Перфоратор для сверления бетона и кирпича. Подходит для монтажных и ремонтных работ.' : null,
   category_id,
   price_per_day,
   deposit,
@@ -45,6 +45,10 @@ function dateFromToday(offset: number) {
 }
 
 export const mockBusyRange: BusyDateRange = { start_date: dateFromToday(2), end_date: dateFromToday(4) };
+
+export function mockBusyRanges(id: string): BusyDateRange[] {
+  return id === mockEquipment[0].id ? [mockBusyRange] : [];
+}
 
 export function mockEquipmentList(params: URLSearchParams): EquipmentPage {
   const q = (params.get('q') ?? '').toLocaleLowerCase('ru-RU');
@@ -72,9 +76,16 @@ export function mockCatalog(): Plugin {
     configureServer({ middlewares }) {
       middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://localhost');
-        if (req.method !== 'GET' || !['/api/categories', '/api/equipment'].includes(url.pathname)) return next();
-        const body = url.pathname === '/api/categories' ? mockCategories : mockEquipmentList(url.searchParams);
-        res.writeHead(200, { 'Content-Type': 'application/json' });
+        if (req.method !== 'GET') return next();
+        const detail = /^\/api\/equipment\/([^/]+)(\/busy-ranges)?$/.exec(url.pathname);
+        let body;
+        if (url.pathname === '/api/categories') body = mockCategories;
+        else if (url.pathname === '/api/equipment') body = mockEquipmentList(url.searchParams);
+        else if (detail) {
+          const item = mockEquipment.find(({ id, is_active }) => is_active && id === detail[1]);
+          body = item ? (detail[2] ? mockBusyRanges(item.id) : item) : null;
+        } else return next();
+        res.writeHead(body === null ? 404 : 200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(body));
       });
     },

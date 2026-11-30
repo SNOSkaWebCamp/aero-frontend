@@ -6,7 +6,7 @@ type Resource<T> =
   | { status: 'ready'; data: T }
   | { status: 'error' };
 
-function useCatalogResource<T>(load: (key: string, signal: AbortSignal) => Promise<T>, key: string, delay = 0) {
+export function useCatalogResource<T>(load: (key: string, signal: AbortSignal) => Promise<T>, key: string, delay = 0) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string; attempt: number; resource: Resource<T> }>();
 
@@ -35,7 +35,7 @@ function useCatalogResource<T>(load: (key: string, signal: AbortSignal) => Promi
   return { ...resource, retry: () => setAttempt((current) => current + 1) };
 }
 
-const loadCategories = (_key: string, signal: AbortSignal) => catalogClient.categories(signal);
+export const loadCategories = (_key: string, signal: AbortSignal) => catalogClient.categories(signal);
 
 export function useCatalog(query: string) {
   const list = useCatalogResource(catalogClient.list, query, 250);

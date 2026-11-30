@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockEquipment } from '../dev/mockCatalog';
+import { localToday } from '../src/dates';
 
 const password = 'test-password';
-const card = '/equipment/demo?from=2026-12-10&to=2026-12-12';
 
 async function credentials(page: Page, email = 'demo@example.com') {
   await page.getByLabel('Email', { exact: true }).fill(email);
@@ -34,6 +35,8 @@ for (const role of ['renter', 'owner'] as const) {
 }
 
 test('booking login restores both dates and the booking anchor', async ({ page }) => {
+  const today = localToday();
+  const card = `/equipment/${mockEquipment[3].id}?from=${today}&to=${today}`;
   const email = `demo-${crypto.randomUUID()}@example.com`;
   await page.goto('/register');
   await page.getByLabel('Имя', { exact: true }).fill('Тест');
@@ -45,7 +48,7 @@ test('booking login restores both dates and the booking anchor', async ({ page }
   await credentials(page, email);
   await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page).toHaveURL(card + '#booking');
-  await expect(page.locator('#booking')).toContainText('2026-12-10 — 2026-12-12');
+  await expect(page.locator('#booking')).toContainText(`${today} — ${today}`);
 });
 
 for (const width of [390, 1440]) {

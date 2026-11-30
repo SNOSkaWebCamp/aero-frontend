@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import type { useCatalog } from '../../hooks/useCatalog';
-import { emptyFilters, localToday, validateFilters, type CatalogFilters } from '../../pages/Catalog/catalogFilters';
+import { localToday } from '../../dates';
+import { emptyFilters, validateFilters, type CatalogFilters } from '../../pages/Catalog/catalogFilters';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 

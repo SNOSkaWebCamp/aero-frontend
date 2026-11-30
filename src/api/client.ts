@@ -1,4 +1,5 @@
-import { AuthError, type AuthClient, type AuthField, type Category, type Credentials, type Equipment, type EquipmentPage, type Session } from './types';
+import { dateTime } from '../dates';
+import { AuthError, type AuthClient, type AuthField, type BusyDateRange, type Category, type Credentials, type Equipment, type EquipmentPage, type Session } from './types';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 const tokenKey = 'aero.accessToken';
@@ -130,14 +131,32 @@ function isCategory(value: unknown): value is Category {
     typeof value.name === 'string' && typeof value.slug === 'string';
 }
 
+function isBusyRange(value: unknown): value is BusyDateRange {
+  return isRecord(value) && typeof value.start_date === 'string' && typeof value.end_date === 'string' &&
+    dateTime(value.start_date) <= dateTime(value.end_date);
+}
+
 async function getCatalogJson(path: string, signal: AbortSignal): Promise<unknown> {
   const response = await request(path, { signal });
   if (!response.ok) throw new Error(`Catalog HTTP ${response.status}`);
   return response.json();
 }
 
-// shortcut: routes and list parameters are provisional until the catalog router is published.
+// shortcut: routes and response envelopes are provisional until the catalog router is published.
 export const catalogClient = {
+  async detail(id: string, signal: AbortSignal): Promise<Equipment | null> {
+    const response = await request(`/equipment/${encodeURIComponent(id)}`, { signal });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Catalog HTTP ${response.status}`);
+    const body = await readJson(response);
+    if (!isEquipment(body) || body.id !== id) throw new Error('Invalid equipment detail');
+    return body.is_active ? body : null;
+  },
+  async busyRanges(id: string, signal: AbortSignal): Promise<BusyDateRange[]> {
+    const body = await getCatalogJson(`/equipment/${encodeURIComponent(id)}/busy-ranges`, signal);
+    if (!Array.isArray(body) || !body.every(isBusyRange)) throw new Error('Invalid busy ranges');
+    return body;
+  },
   async list(query: string, signal: AbortSignal): Promise<EquipmentPage> {
     const body = await getCatalogJson(`/equipment?${query}`, signal);
     if (

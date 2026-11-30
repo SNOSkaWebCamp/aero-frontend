@@ -1,3 +1,5 @@
+import { dateTime, localToday, maxRentalDays, rentalDays } from '../../dates';
+
 export interface CatalogFilters {
   categories: string[];
   minPrice: string;
@@ -19,24 +21,12 @@ function priceError({ minPrice, maxPrice }: CatalogFilters) {
   }
 }
 
-export function localToday() {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
-}
-
-function dateTime(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value) ? date.getTime() : NaN;
-}
-
 function periodError({ from, to }: CatalogFilters) {
   if (!from && !to) return;
   if (!Number.isFinite(dateTime(from)) || !Number.isFinite(dateTime(to))) return 'Укажите обе даты.';
   if (from < localToday()) return 'Начало периода должно быть сегодня или позже.';
   if (to < from) return 'Дата окончания должна быть не раньше даты начала.';
-  if ((dateTime(to) - dateTime(from)) / 86_400_000 >= 14) return 'Выберите период до 14 дней включительно.';
+  if (rentalDays(from, to) > maxRentalDays) return 'Выберите период до 14 дней включительно.';
 }
 
 export function validateFilters(filters: CatalogFilters) {
