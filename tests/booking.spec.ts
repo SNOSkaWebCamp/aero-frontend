@@ -27,6 +27,10 @@ for (const width of [390, 1440]) {
     const waiting = new Promise<void>((resolve) => { release = resolve; });
     let requests = 0;
     await page.route(endpoint, async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ json: [receipt] });
+        return;
+      }
       requests++;
       expect(route.request().method()).toBe('POST');
       expect(route.request().headers().authorization).toBe('Bearer booking-test');
@@ -41,6 +45,7 @@ for (const width of [390, 1440]) {
     await expect(form.getByText('10 000 ₽')).toBeVisible();
     await form.getByRole('button', { name: 'Отправить заявку' }).click();
     await expect(form.getByRole('button', { name: 'Отправляем заявку…' })).toBeDisabled();
+    await expect(form.getByRole('button', { name: 'Отправляем заявку…' })).toHaveCSS('cursor', 'wait');
     await expect(form.getByRole('button', { name: /^27 марта/ })).toBeDisabled();
     await form.locator('form').evaluate((element) => (element as HTMLFormElement).requestSubmit());
     release();
@@ -53,10 +58,15 @@ for (const width of [390, 1440]) {
     await expect(form).toHaveCount(0);
     const box = (await confirmation.boundingBox())!;
     expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
+    const mark = (await confirmation.locator('[aria-hidden=true]').boundingBox())!;
+    expect(mark.width).toBe(48);
+    expect(mark.height).toBe(48);
+    expect(Math.abs(mark.x + mark.width / 2 - width / 2)).toBeLessThan(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await confirmation.getByRole('link', { name: 'Мои заявки' }).click();
     await expect(page).toHaveURL('/bookings');
     await expect(page.getByRole('heading', { name: 'Мои заявки' })).toBeVisible();
+    await expect(page.getByRole('link', { name: `Оборудование ${item.id}` })).toBeVisible();
     expect(requests).toBe(1);
   });
 }
@@ -114,6 +124,10 @@ for (const failure of ['lost', 'server-error', 'invalid-receipt'] as const) {
   test(`неизвестный результат ${failure}: сохранение дат и блокировка повтора`, async ({ page }) => {
     let requests = 0;
     await page.route(endpoint, async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ json: [] });
+        return;
+      }
       requests++;
       if (failure === 'lost') await route.abort('connectionreset');
       else if (failure === 'server-error') await route.fulfill({ status: 503 });

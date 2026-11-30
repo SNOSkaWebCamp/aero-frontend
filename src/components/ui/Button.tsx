@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 
 const buttonVariants = cva(
-  'inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-sm transition-colors disabled:cursor-wait disabled:opacity-65',
+  'inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-sm transition-colors disabled:cursor-default disabled:opacity-65 disabled:aria-busy:cursor-wait',
   {
     variants: {
       variant: {

@@ -10,6 +10,36 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+for (const width of [360, 390, 768, 1024]) {
+  test(`шапка и поиск каталога на ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    const header = page.getByRole('navigation', { name: 'Основная навигация' });
+    const logo = (await header.getByRole('link', { name: 'AERO — каталог' }).locator('img').boundingBox())!;
+    const login = (await header.getByRole('link', { name: 'Войти', exact: true }).boundingBox())!;
+    const registration = (await header.getByRole('link', { name: 'Регистрация' }).boundingBox())!;
+    expect(logo.width).toBe(76);
+    expect(logo.height).toBe(24);
+    expect(logo.x).toBe(width < 768 ? 16 : 24);
+    expect(logo.x + logo.width).toBeLessThan(login.x);
+    expect(registration.x + registration.width).toBe(width - logo.x);
+    const search = page.getByRole('searchbox');
+    const searchBox = (await search.boundingBox())!;
+    if (width < 768) {
+      const filters = (await page.getByRole('button', { name: 'Фильтры' }).boundingBox())!;
+      expect(filters.y - searchBox.y - searchBox.height).toBeGreaterThanOrEqual(32);
+    } else {
+      const illustration = page.getByRole('search').locator('..').locator('img');
+      await expect(illustration).toHaveJSProperty('naturalWidth', 117);
+      const box = (await illustration.boundingBox())!;
+      expect(box.width).toBe(117);
+      expect(box.height).toBe(93);
+      expect(box.x - searchBox.x - searchBox.width).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
 for (const { width, outcome } of [
   { width: 1440, outcome: 'карточки' },
   { width: 390, outcome: 'карточки' },

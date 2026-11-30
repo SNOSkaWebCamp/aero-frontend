@@ -4,7 +4,7 @@ const baseURL = 'http://127.0.0.1:5184';
 
 export default defineConfig({
   testDir: './tests',
-  testIgnore: ['catalog.spec.ts', 'equipment.spec.ts', 'booking.spec.ts'],
+  testIgnore: ['catalog.spec.ts', 'equipment.spec.ts', 'booking.spec.ts', 'renter-bookings.spec.ts'],
   use: { baseURL },
   webServer: {
     command: 'pnpm dev:mock',

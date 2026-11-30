@@ -36,6 +36,9 @@ for (const width of [390, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await expect(booking.getByText('2 500 ₽ / день')).toBeVisible();
     await expect(booking.getByText('10 000 ₽')).toBeVisible();
+    const signIn = booking.getByRole('button', { name: 'Войти для бронирования' });
+    await expect(signIn).toBeDisabled();
+    await expect(signIn).toHaveCSS('cursor', 'default');
 
     await expect(date(26)).toHaveAttribute('aria-disabled', 'true');
     await expect(date(29)).toHaveAttribute('aria-disabled', 'true');
@@ -92,12 +95,16 @@ for (const width of [390, 1440]) {
 
     await date(30).focus();
     await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(card + '?from=2027-03-30#booking');
+    await expect(booking.getByText('Начало аренды: 2027-03-30')).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(date(31)).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(date(1, 'апреля')).toBeFocused();
     await page.keyboard.press('ArrowDown');
+    await expect(date(8, 'апреля')).toBeFocused();
     await page.keyboard.press('ArrowDown');
+    await expect(date(15, 'апреля')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(booking.getByRole('alert')).toHaveText('Выберите период до 14 дней включительно.');
     await page.keyboard.press('ArrowLeft');

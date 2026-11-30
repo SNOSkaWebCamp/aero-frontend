@@ -205,7 +205,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             {errors.role && <p id="auth-role-error" className="text-[13px] leading-[18px] wrap-anywhere text-destructive" role="alert">{errors.role}</p>}
           </div>
         )}
-        <Button type="submit" className="mt-1 w-full" disabled={busy}>
+        <Button type="submit" className="mt-1 w-full" disabled={busy} aria-busy={busy}>
           {registering ? (busy ? 'Создаём аккаунт…' : 'Создать аккаунт') : (busy ? 'Входим…' : 'Войти')}
         </Button>
       </form>

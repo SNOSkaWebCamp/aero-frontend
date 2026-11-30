@@ -85,3 +85,40 @@ export interface BookingReceipt extends BookingCreate {
 export type BookingResult =
   | { status: 'created'; booking: BookingReceipt }
   | { status: 'busy' | 'period' | 'own' | 'forbidden' | 'unauthorized' };
+
+export const bookingStatusLabels = {
+  sent: 'Отправлена',
+  confirmed: 'Подтверждена',
+  active: 'В аренде',
+  completed: 'Завершена',
+  cancelled: 'Отменена',
+  dispute: 'Спор',
+} as const;
+
+export type BookingStatus = keyof typeof bookingStatusLabels;
+
+export function isBookingStatus(value: unknown): value is BookingStatus {
+  return typeof value === 'string' && Object.hasOwn(bookingStatusLabels, value);
+}
+
+export interface BookingSummary extends BookingReceipt {
+  equipment_title?: string;
+  status: BookingStatus;
+}
+
+export interface BookingHistoryEntry {
+  id: string;
+  to_status: string;
+  comment: string | null;
+  created_at: string;
+}
+
+export interface BookingDetail extends BookingSummary {
+  price_per_day: string;
+  cancel_reason: string | null;
+  status_history: BookingHistoryEntry[];
+}
+
+export type BookingReadResult<T> =
+  | { status: 'ok'; data: T }
+  | { status: 'unauthorized' | 'forbidden' | 'not_found' };

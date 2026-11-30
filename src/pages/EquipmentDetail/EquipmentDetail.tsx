@@ -6,12 +6,13 @@ import { BookingCalendar, overlaps } from '../../components/BookingCalendar';
 import { Button } from '../../components/ui/Button';
 import { dateTime, localToday, maxRentalDays, rentalDays } from '../../dates';
 import { useAuth } from '../../hooks/useAuth';
-import { loadCategories, useCatalogResource } from '../../hooks/useCatalog';
+import { loadCategories } from '../../hooks/useCatalog';
+import { useResource } from '../../hooks/useResource';
 import { authLink, paths } from '../../routes';
+import { bookingPeriod } from '../BookingDetail/bookingPresentation';
 
 const currency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0 });
 const plural = new Intl.PluralRules('ru-RU');
-const periodFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 function duration(days: number) {
   const form = plural.select(days);
@@ -25,6 +26,9 @@ function BookingConfirmation({ title, booking }: { title: string; booking: Booki
   return (
     <section aria-labelledby="confirmation-title" className="mx-auto mt-6 max-w-lg md:mt-12">
       <div className="text-center">
+        <div aria-hidden="true" className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-gray-100">
+          <span className="block h-3 w-5 -translate-y-0.5 -rotate-45 border-b-[2.5px] border-l-[2.5px] border-primary" />
+        </div>
         <h1 ref={heading} tabIndex={-1} id="confirmation-title" className="text-[26px] font-bold text-navy md:text-[32px]">Заявка отправлена</h1>
         <p className="mt-2">На ответ владельца отводится до 24 часов.</p>
         <p className="mt-1 text-sm text-muted-foreground">Даты зарезервированы на время рассмотрения заявки.</p>
@@ -34,7 +38,7 @@ function BookingConfirmation({ title, booking }: { title: string; booking: Booki
         <dl className="mt-4 grid gap-3">
           <div className="flex flex-wrap justify-between gap-x-4">
             <dt>Даты аренды</dt>
-            <dd>{periodFormat.formatRange(dateTime(booking.start_date), dateTime(booking.end_date))} · {duration(booking.days)}</dd>
+            <dd>{bookingPeriod(booking)}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-x-4 border-t border-border pt-3">
             <dt>Стоимость аренды</dt><dd className="font-semibold">{currency.format(Number(booking.total_price))}</dd>
@@ -172,7 +176,7 @@ function BookingDates({ item, busy, onCreated }: {
         </Button>
       )}
       {canBook && !uncertain && (
-        <Button type="submit" disabled={!days || pending || Boolean(bookingError)} className="mt-4 w-full">
+        <Button type="submit" disabled={!days || pending || Boolean(bookingError)} aria-busy={pending} className="mt-4 w-full">
           {pending ? 'Отправляем заявку…' : 'Отправить заявку'}
         </Button>
       )}
@@ -185,8 +189,8 @@ function BookingDates({ item, busy, onCreated }: {
 function EquipmentContent({ item }: { item: Equipment }) {
   const { session } = useAuth();
   const { hash } = useLocation();
-  const busy = useCatalogResource(catalogClient.busyRanges, item.id);
-  const categories = useCatalogResource(loadCategories, '');
+  const busy = useResource(catalogClient.busyRanges, item.id);
+  const categories = useResource(loadCategories, '');
   const category = categories.status === 'ready' && categories.data.find(({ id }) => id === item.category_id);
   const [booking, setBooking] = useState<BookingReceipt>();
 
@@ -228,7 +232,7 @@ function EquipmentContent({ item }: { item: Equipment }) {
 
 export function EquipmentDetail() {
   const { id = '' } = useParams();
-  const detail = useCatalogResource(catalogClient.detail, id);
+  const detail = useResource(catalogClient.detail, id);
 
   return (
     <div className="mx-auto max-w-[1200px]">

@@ -3,7 +3,7 @@ import { Link, matchPath, NavLink, Outlet, ScrollRestoration, useLocation, useNa
 import { Button } from '../ui/Button';
 import brand from '../../assets/aero-brand.svg';
 import { useAuth } from '../../hooks/useAuth';
-import { authLink, paths } from '../../routes';
+import { paths } from '../../routes';
 
 const mainContentId = 'main-content';
 
@@ -13,7 +13,6 @@ export function AppLayout() {
   const navigate = useNavigate();
   const [logoutError, setLogoutError] = useState(false);
   const authPage = Boolean(matchPath(paths.login, location.pathname) || matchPath(paths.register, location.pathname));
-  const next = authPage ? new URLSearchParams(location.search).get('next') : null;
 
   async function handleLogout() {
     setLogoutError(false);
@@ -29,33 +28,41 @@ export function AppLayout() {
     <>
       <a className="absolute top-2 left-4 z-10 translate-y-[-150%] rounded-md bg-background px-3 py-2 text-navy focus:translate-y-0" href={`#${mainContentId}`}>К содержимому</a>
       <header className="border-b border-ring bg-navy text-white **:focus-visible:outline-white [&_a]:text-inherit [&_a]:no-underline">
-        <nav className="mx-auto flex min-h-[71px] max-w-[1248px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 md:gap-8 md:px-6" aria-label="Основная навигация">
+        <nav className="mx-auto flex min-h-[71px] max-w-[1248px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:gap-x-7 md:px-6" aria-label="Основная навигация">
           <Link to={paths.catalog} className="inline-flex min-h-11 shrink-0 items-center" aria-label="AERO — каталог">
-            <img src={brand} width="76" height="24" alt="" />
+            <img src={brand} width="76" height="24" alt="" className="h-auto w-[76px]" />
           </Link>
-          <NavLink to={paths.catalog} end className="hidden min-h-11 items-center text-sm md:inline-flex">Каталог</NavLink>
-          {sessionStatus === 'ready' && (
-            <div className={`${authPage ? 'hidden md:flex' : 'flex'} ml-auto flex-wrap items-center gap-x-3 gap-y-1 text-[13px] md:gap-5 md:text-sm [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a:hover]:underline [&>a[aria-current=page]]:underline`}>
-              {session ? (
-                <>
-                  {session.role === 'owner' ? (
-                    <>
-                      <NavLink to={paths.ownerRequests}>Заявки</NavLink>
-                      <NavLink to={paths.ownerEquipment}>Объявления</NavLink>
-                    </>
-                  ) : (
-                    <NavLink to={paths.bookings}>Мои заявки</NavLink>
-                  )}
-                  <Button variant="ghost" className="text-[13px] md:text-sm" onClick={handleLogout}>Выйти</Button>
-                </>
-              ) : (
-                <>
-                  <NavLink to={authLink(paths.login, next)}>Войти</NavLink>
-                  <Button asChild>
-                    <NavLink to={authLink(paths.register, next)}>Регистрация</NavLink>
-                  </Button>
-                </>
-              )}
+          <div className={`${sessionStatus === 'ready' && session ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-x-3 text-[13px] md:gap-x-7 md:text-sm [&>a]:min-h-11 [&>a]:items-center [&>a:hover]:underline [&>a[aria-current=page]]:underline`}>
+            <NavLink to={paths.catalog} end className="hidden md:inline-flex">Каталог</NavLink>
+            {sessionStatus === 'ready' && session?.role === 'renter' && (
+              <NavLink to={paths.bookings} className="inline-flex">Мои заявки</NavLink>
+            )}
+            {sessionStatus === 'ready' && session?.role === 'owner' && (
+              <>
+                <NavLink to={paths.ownerRequests} className="inline-flex"><span className="md:hidden">Заявки</span><span className="hidden md:inline">Входящие заявки</span></NavLink>
+                <NavLink to={paths.ownerEquipment} className="inline-flex"><span className="md:hidden">Объявления</span><span className="hidden md:inline">Мои объявления</span></NavLink>
+              </>
+            )}
+          </div>
+          {sessionStatus === 'ready' && session && (
+            <>
+              <Button variant="ghost" popoverTarget="account-panel"
+                className="ml-auto min-h-10 min-w-[101px] border border-gray-300 px-3 font-medium text-white hover:bg-white/10 hover:no-underline">
+                Аккаунт
+              </Button>
+              <div id="account-panel" popover="auto" aria-label="Аккаунт" role="group"
+                className="fixed inset-auto top-18 right-4 m-0 w-56 rounded-control border border-border bg-background p-3 text-foreground shadow-lg supports-[position-area:bottom_span-left]:top-auto supports-[position-area:bottom_span-left]:right-auto [position-area:bottom_span-left]">
+                <p className="px-2 text-sm font-semibold wrap-anywhere">{session.name}</p>
+                <Button variant="ghost" className="mt-1 w-full justify-start px-2 text-destructive focus-visible:outline-ring" onClick={handleLogout}>Выйти</Button>
+              </div>
+            </>
+          )}
+          {sessionStatus === 'ready' && !session && !authPage && (
+            <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] md:gap-5 md:text-sm [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a:hover]:underline [&>a[aria-current=page]]:underline">
+              <NavLink to={paths.login}>Войти</NavLink>
+              <Button asChild>
+                <NavLink to={paths.register}>Регистрация</NavLink>
+              </Button>
             </div>
           )}
         </nav>

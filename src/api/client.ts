@@ -1,4 +1,5 @@
 import { dateTime, rentalDays } from '../dates';
+import { isBookingStatus, type BookingDetail, type BookingHistoryEntry, type BookingReadResult, type BookingSummary } from './types';
 import { AuthError, type AuthClient, type AuthField, type BookingCreate, type BookingReceipt, type BookingResult, type BusyDateRange, type Category, type Credentials, type Equipment, type EquipmentPage, type Session } from './types';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
@@ -140,13 +141,56 @@ function isBookingReceipt(value: unknown): value is BookingReceipt {
   return isRecord(value) && typeof value.id === 'string' && Boolean(value.id) &&
     typeof value.equipment_id === 'string' && typeof value.renter_id === 'string' &&
     typeof value.start_date === 'string' && typeof value.end_date === 'string' &&
-    value.status === 'sent' && value.days === rentalDays(value.start_date, value.end_date) &&
-    typeof value.days === 'number' && value.days > 0 &&
+    typeof value.days === 'number' && value.days > 0 && value.days === rentalDays(value.start_date, value.end_date) &&
     isMoney(value.total_price) && isMoney(value.deposit_amount);
+}
+
+function isBookingSummary(value: unknown): value is BookingSummary {
+  return isRecord(value) && isBookingStatus(value.status) &&
+    (value.equipment_title === undefined || typeof value.equipment_title === 'string') && isBookingReceipt(value);
+}
+
+function isHistoryEntry(value: unknown): value is BookingHistoryEntry {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.to_status === 'string' &&
+    (value.comment === null || typeof value.comment === 'string') &&
+    typeof value.created_at === 'string' && Number.isFinite(Date.parse(value.created_at));
+}
+
+function isBookingDetail(value: unknown): value is BookingDetail {
+  return isRecord(value) && isMoney(value.price_per_day) &&
+    (value.cancel_reason === null || typeof value.cancel_reason === 'string') &&
+    Array.isArray(value.status_history) && value.status_history.every(isHistoryEntry) && isBookingSummary(value);
+}
+
+async function readBooking<T>(
+  path: string, signal: AbortSignal, validate: (body: unknown) => body is T,
+): Promise<BookingReadResult<T>> {
+  const token = sessionStorage.getItem(tokenKey);
+  if (!token) return { status: 'unauthorized' };
+  const response = await request(path, { signal, headers: { Authorization: `Bearer ${token}` } });
+  if (response.status === 401) return { status: 'unauthorized' };
+  if (response.status === 403) return { status: 'forbidden' };
+  if (response.status === 404) return { status: 'not_found' };
+  if (!response.ok) throw new Error(`Booking HTTP ${response.status}`);
+  const body = await readJson(response);
+  if (!validate(body)) throw new Error('Invalid booking response');
+  return { status: 'ok', data: body };
 }
 
 // shortcut: confirm the path and rejection codes when the booking router is published.
 export const bookingClient = {
+  list(status: string, signal: AbortSignal) {
+    const filter = isBookingStatus(status) ? status : null;
+    const query = filter ? `?${new URLSearchParams({ status: filter })}` : '';
+    return readBooking(`/bookings${query}`, signal, (body): body is BookingSummary[] =>
+      Array.isArray(body) && body.every((item) => isBookingSummary(item) && (!filter || item.status === filter)),
+    );
+  },
+  detail(id: string, signal: AbortSignal) {
+    return readBooking(`/bookings/${encodeURIComponent(id)}`, signal, (body): body is BookingDetail =>
+      isBookingDetail(body) && body.id === id,
+    );
+  },
   async create(input: BookingCreate, renterId: string): Promise<BookingResult> {
     const token = sessionStorage.getItem(tokenKey);
     if (!token) return { status: 'unauthorized' };
@@ -166,7 +210,8 @@ export const bookingClient = {
     if (!response.ok) throw new Error(`Booking HTTP ${response.status}`);
 
     const body = await readJson(response);
-    if (!isBookingReceipt(body) || body.equipment_id !== input.equipment_id || body.renter_id !== renterId ||
+    if (!isRecord(body) || body.status !== 'sent' || !isBookingReceipt(body) ||
+      body.equipment_id !== input.equipment_id || body.renter_id !== renterId ||
       body.start_date !== input.start_date || body.end_date !== input.end_date) {
       throw new Error('Invalid booking receipt');
     }

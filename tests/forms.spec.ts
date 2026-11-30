@@ -24,6 +24,7 @@ for (const role of ['renter', 'owner'] as const) {
     }
     await page.getByRole('button', { name: 'Создать аккаунт' }).click();
     await expect(page).toHaveURL(role === 'owner' ? '/owner/equipment' : '/');
+    await page.getByRole('button', { name: 'Аккаунт' }).click();
     await page.getByRole('button', { name: 'Выйти' }).click();
     await expect(page.getByRole('link', { name: 'Войти', exact: true })).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem('aero.accessToken'))).toBeNull();
@@ -42,6 +43,7 @@ test('booking login restores both dates and the booking anchor', async ({ page }
   await page.getByLabel('Имя', { exact: true }).fill('Тест');
   await credentials(page, email);
   await page.getByRole('button', { name: 'Создать аккаунт' }).click();
+  await page.getByRole('button', { name: 'Аккаунт' }).click();
   await page.getByRole('button', { name: 'Выйти' }).click();
   await page.goto(card);
   await page.getByRole('link', { name: 'Войти для бронирования' }).click();
@@ -55,6 +57,8 @@ for (const width of [390, 1440]) {
   test(`form errors, keyboard and layout at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1024 });
     await page.goto('/register');
+    const nav = page.getByRole('navigation', { name: 'Основная навигация' });
+    await expect(nav.getByRole('link', { name: /Войти|Регистрация/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Создать аккаунт' }).click();
     const name = page.getByLabel('Имя', { exact: true });
     await expect(name).toBeFocused();
@@ -75,6 +79,7 @@ for (const width of [390, 1440]) {
     }
     await checkLayout();
     await page.goto('/login');
+    await expect(nav.getByRole('link', { name: /Войти|Регистрация/ })).toHaveCount(0);
     await credentials(page);
     let requests = 0;
     let respond!: () => void;

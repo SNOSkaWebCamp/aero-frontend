@@ -4,6 +4,7 @@ import { FilterPanel } from '../../components/FilterPanel';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { useCatalog } from '../../hooks/useCatalog';
+import airfryer from '../../assets/catalog-airfryer.svg';
 import { paths } from '../../routes';
 import { emptyFilters, filterParams, readFilters, type CatalogFilters } from './catalogFilters';
 
@@ -71,7 +72,7 @@ export function Catalog() {
 
   return (
     <div className="mx-auto max-w-[1200px] pt-2">
-      <section className="relative isolate mb-5 grid gap-4 before:absolute before:inset-x-[-16px] before:inset-y-[-16px] before:-z-10 before:rounded-2xl before:bg-[#ffe9f2] md:mb-7 md:gap-2 xl:before:inset-x-[-24px]">
+      <section className="relative isolate mb-8 grid gap-4 before:absolute before:inset-x-[-16px] before:inset-y-[-16px] before:-z-10 before:rounded-2xl before:bg-[#ffe9f2] md:mb-7 md:gap-2 md:max-xl:pr-36 xl:before:inset-x-[-24px]">
         <div>
           <h1 className="text-[26px] leading-tight font-bold text-navy md:text-[32px]">Аренда оборудования</h1>
           <p className="mt-1 text-sm leading-5 text-navy md:text-base">Найдите технику для своих задач</p>
@@ -83,6 +84,7 @@ export function Catalog() {
             className="min-h-12 pl-12" value={search} onChange={(event) => changeSearch(event.target.value)}
           />
         </div>
+        <img src={airfryer} width="117" height="93" alt="" className="pointer-events-none absolute top-1/2 right-3 hidden h-auto w-[117px] -translate-y-1/2 opacity-35 md:max-xl:block" />
       </section>
 
       <Button
