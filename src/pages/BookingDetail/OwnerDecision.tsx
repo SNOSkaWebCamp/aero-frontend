@@ -1,0 +1,91 @@
+import { useRef, useState } from 'react';
+import { bookingClient } from '../../api/client';
+import type { BookingSummary } from '../../api/types';
+import { StatusBadge } from '../../components/StatusBadge';
+import { Button } from '../../components/ui/Button';
+
+type Decision = Parameters<typeof bookingClient.decide>[1];
+type Outcome = Awaited<ReturnType<typeof bookingClient.decide>> | 'error';
+
+const messages: Record<Outcome, string> = {
+  ok: 'Решение сохранено.',
+  conflict: 'Статус заявки уже изменился на сервере.',
+  unauthorized: 'Сессия истекла. Проверьте вход, чтобы продолжить.',
+  forbidden: 'У вас нет доступа к изменению этой заявки.',
+  not_found: 'Заявка больше недоступна.',
+  error: 'Не удалось получить результат операции. Проверьте актуальный статус заявки.',
+};
+
+export function useOwnerDecision(reload: () => void) {
+  const inFlight = useRef(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+
+  async function decide(id: string, decision: Decision) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(id);
+    setOutcome(null);
+    try {
+      setOutcome(await bookingClient.decide(id, decision));
+    } catch {
+      setOutcome('error');
+    } finally {
+      reload();
+      setPending(null);
+      inFlight.current = false;
+    }
+  }
+
+  return { decide, pending, outcome };
+}
+
+export function DecisionFeedback({ outcome }: { outcome: Outcome | null }) {
+  return outcome && <p className="mb-4 text-sm" role={outcome === 'ok' ? 'status' : 'alert'}>{messages[outcome]}</p>;
+}
+
+export function OwnerStatus({ booking }: { booking: BookingSummary }) {
+  return <StatusBadge status={booking.status} label={booking.status === 'sent' ? 'Ожидает решения' : undefined} />;
+}
+
+export function ownerRequestNote({ status, cancel_reason }: BookingSummary) {
+  if (status === 'sent') return 'Ответьте на заявку в течение 24 часов.';
+  if (status === 'confirmed') return 'Даты остаются зарезервированы.';
+  if (status === 'cancelled' && cancel_reason === 'rejected_by_owner') {
+    return 'Заявка отклонена. Даты снова доступны для бронирования.';
+  }
+}
+
+export function OwnerDecision({ booking, pending, decide, compact }: {
+  booking: BookingSummary;
+  pending: string | null;
+  decide(id: string, decision: Decision): void;
+  compact?: boolean;
+}) {
+  const { id, status } = booking;
+  const note = ownerRequestNote(booking);
+  if (status !== 'sent') return note && <p className="text-sm">{note}</p>;
+
+  const suffix = compact ? '' : ' заявку';
+  const confirm = (
+    <Button disabled={pending !== null} aria-busy={pending === id} onClick={() => decide(id, 'confirmed')}>
+      Подтвердить{suffix}
+    </Button>
+  );
+  const decline = (
+    <Button variant="ghost" className={`border px-3.5 hover:no-underline ${compact
+      ? 'border-[#f2a0ba] bg-[#ffe0ec] text-destructive hover:bg-[#ffcddd]'
+      : 'border-border hover:bg-muted'}`}
+      disabled={pending !== null} aria-busy={pending === id} onClick={() => decide(id, 'cancelled')}>
+      Отклонить{suffix}
+    </Button>
+  );
+  return (
+    <>
+      <p className="text-sm">{pending === id ? 'Сохраняем решение…' : note}</p>
+      <div className={compact ? 'flex gap-3' : 'grid gap-2'}>
+        {compact ? <>{decline}{confirm}</> : <>{confirm}{decline}</>}
+      </div>
+    </>
+  );
+}

@@ -103,7 +103,9 @@ export function isBookingStatus(value: unknown): value is BookingStatus {
 
 export interface BookingSummary extends BookingReceipt {
   equipment_title?: string;
+  renter_name?: string;
   status: BookingStatus;
+  cancel_reason?: string | null;
 }
 
 export interface BookingHistoryEntry {

@@ -9,10 +9,10 @@ const colors: Record<BookingStatus, string> = {
   dispute: 'bg-rose-100 text-rose-900',
 };
 
-export function StatusBadge({ status }: { status: BookingStatus }) {
+export function StatusBadge({ status, label = bookingStatusLabels[status] }: { status: BookingStatus; label?: string }) {
   return (
     <span className={`inline-block rounded-full px-2.5 py-1 text-sm font-medium ${colors[status]}`}>
-      {bookingStatusLabels[status]}
+      {label}
     </span>
   );
 }

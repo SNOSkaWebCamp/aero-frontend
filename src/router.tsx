@@ -4,7 +4,7 @@ import { PlaceholderPage } from './components/layout/PlaceholderPage';
 import { GuestRoute, RequireAccess } from './components/layout/RouteAccess';
 import { Catalog } from './pages/Catalog';
 import { BookingDetailPage } from './pages/BookingDetail/BookingDetail';
-import { Dashboard } from './pages/Dashboard';
+import { OwnerRequests } from './pages/Dashboard/OwnerRequests';
 import { RenterBookings } from './pages/Dashboard/RenterBookings';
 import { EquipmentDetail } from './pages/EquipmentDetail';
 import { Login } from './pages/Login';
@@ -31,7 +31,7 @@ export const router = createBrowserRouter([
         children: [
           { path: paths.bookings, element: <RenterBookings /> },
           { path: paths.booking, element: <BookingDetailPage /> },
-          { path: paths.ownerRequests, element: <Dashboard role="owner" /> },
+          { path: paths.ownerRequests, element: <OwnerRequests /> },
           { path: paths.ownerEquipment, element: <MyEquipment /> },
           { path: paths.newEquipment, element: <MyEquipment action="create" /> },
           { path: paths.editEquipment, element: <MyEquipment action="edit" /> },

@@ -147,7 +147,9 @@ function isBookingReceipt(value: unknown): value is BookingReceipt {
 
 function isBookingSummary(value: unknown): value is BookingSummary {
   return isRecord(value) && isBookingStatus(value.status) &&
-    (value.equipment_title === undefined || typeof value.equipment_title === 'string') && isBookingReceipt(value);
+    (value.equipment_title === undefined || typeof value.equipment_title === 'string') &&
+    (value.renter_name === undefined || typeof value.renter_name === 'string') &&
+    (value.cancel_reason == null || typeof value.cancel_reason === 'string') && isBookingReceipt(value);
 }
 
 function isHistoryEntry(value: unknown): value is BookingHistoryEntry {
@@ -190,6 +192,29 @@ export const bookingClient = {
     return readBooking(`/bookings/${encodeURIComponent(id)}`, signal, (body): body is BookingDetail =>
       isBookingDetail(body) && body.id === id,
     );
+  },
+  incomingRequests(_key: string, signal: AbortSignal) {
+    return readBooking('/owner/requests', signal, (body): body is BookingSummary[] =>
+      Array.isArray(body) && body.every(isBookingSummary),
+    );
+  },
+  async decide(id: string, decision: 'confirmed' | 'cancelled') {
+    const token = sessionStorage.getItem(tokenKey);
+    if (!token) return 'unauthorized';
+
+    // shortcut: align the status route and conflict response when the booking router is published.
+    const response = await request(`/bookings/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(decision === 'confirmed' ? { to_status: decision } :
+        { to_status: decision, cancel_reason: 'rejected_by_owner' }),
+    });
+    if (response.status === 401) return 'unauthorized';
+    if (response.status === 403) return 'forbidden';
+    if (response.status === 404) return 'not_found';
+    if (response.status === 409) return 'conflict';
+    if (!response.ok) throw new Error(`Booking HTTP ${response.status}`);
+    return 'ok';
   },
   async create(input: BookingCreate, renterId: string): Promise<BookingResult> {
     const token = sessionStorage.getItem(tokenKey);
