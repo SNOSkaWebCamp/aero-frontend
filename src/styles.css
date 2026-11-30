@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@keyframes catalog-skeleton-in {
+  from { visibility: hidden; opacity: 0; }
+  to { visibility: visible; opacity: 1; }
+}
+
 :root {
   --background: #fff;
   --foreground: #111827;

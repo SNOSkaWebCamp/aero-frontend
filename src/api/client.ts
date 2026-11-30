@@ -1,13 +1,14 @@
-import { AuthError, type AuthClient, type AuthField, type Credentials, type Session } from './types';
+import { AuthError, type AuthClient, type AuthField, type Category, type Credentials, type Equipment, type EquipmentPage, type Session } from './types';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 const tokenKey = 'aero.accessToken';
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   try {
+    const timeout = AbortSignal.timeout(10000);
     return await fetch(apiBase + path, {
       ...init,
-      signal: AbortSignal.timeout(10000),
+      signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
     });
   } catch {
     throw new AuthError('unavailable');
@@ -109,5 +110,49 @@ export const authClient: AuthClient = {
   },
   async logout() {
     sessionStorage.removeItem(tokenKey);
+  },
+};
+
+function isMoney(value: unknown): value is string {
+  return typeof value === 'string' && /^\d+(\.\d{1,2})?$/.test(value) && Number.isFinite(Number(value));
+}
+
+function isEquipment(value: unknown): value is Equipment {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.owner_id === 'string' &&
+    Number.isSafeInteger(value.category_id) && typeof value.title === 'string' &&
+    (value.description === null || typeof value.description === 'string') &&
+    isMoney(value.price_per_day) && isMoney(value.deposit) &&
+    typeof value.is_active === 'boolean' && typeof value.created_at === 'string';
+}
+
+function isCategory(value: unknown): value is Category {
+  return isRecord(value) && Number.isSafeInteger(value.id) &&
+    typeof value.name === 'string' && typeof value.slug === 'string';
+}
+
+async function getCatalogJson(path: string, signal: AbortSignal): Promise<unknown> {
+  const response = await request(path, { signal });
+  if (!response.ok) throw new Error(`Catalog HTTP ${response.status}`);
+  return response.json();
+}
+
+// shortcut: routes and list parameters are provisional until the catalog router is published.
+export const catalogClient = {
+  async list(query: string, signal: AbortSignal): Promise<EquipmentPage> {
+    const body = await getCatalogJson(`/equipment?${query}`, signal);
+    if (
+      !isRecord(body) || !Array.isArray(body.items) || !body.items.every(isEquipment) ||
+      typeof body.total !== 'number' || !Number.isSafeInteger(body.total) || body.total < 0 ||
+      typeof body.page !== 'number' || !Number.isSafeInteger(body.page) || body.page < 1 ||
+      typeof body.size !== 'number' || !Number.isSafeInteger(body.size) || body.size < 1
+    ) {
+      throw new Error('Invalid equipment page');
+    }
+    return { items: body.items, total: body.total, page: body.page, size: body.size };
+  },
+  async categories(signal: AbortSignal): Promise<Category[]> {
+    const body = await getCatalogJson('/categories', signal);
+    if (!Array.isArray(body) || !body.every(isCategory)) throw new Error('Invalid categories');
+    return body;
   },
 };

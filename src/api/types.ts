@@ -39,3 +39,33 @@ export interface AuthClient {
   register(input: Registration): Promise<Session>;
   logout(): Promise<void>;
 }
+
+export interface Category {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface Equipment {
+  id: string;
+  owner_id: string;
+  category_id: number;
+  title: string;
+  description: string | null;
+  price_per_day: string;
+  deposit: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface EquipmentPage {
+  items: Equipment[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+export interface BusyDateRange {
+  start_date: string;
+  end_date: string;
+}
