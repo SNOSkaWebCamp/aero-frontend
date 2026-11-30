@@ -1,32 +1,34 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { authClient } from '../../api/client';
 import type { Session } from '../../api/types';
-import { AuthContext } from '../../hooks/useAuth';
+import { AuthContext, type AuthContextValue } from '../../hooks/useAuth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionStatus, setSessionStatus] = useState<AuthContextValue['sessionStatus']>('checking');
 
   useEffect(() => {
+    if (sessionStatus !== 'checking') return;
     let active = true;
     void authClient.getSession().then(
       (restored) => {
         if (active) {
           setSession(restored);
-          setCheckingSession(false);
+          setSessionStatus('ready');
         }
       },
       () => {
-        if (active) setCheckingSession(false);
+        if (active) setSessionStatus('unavailable');
       },
     );
     return () => { active = false; };
-  }, []);
+  }, [sessionStatus]);
 
   return (
     <AuthContext.Provider
       value={{
-        checkingSession,
+        sessionStatus,
+        retrySession: () => setSessionStatus('checking'),
         session,
         async login(input) {
           setSession(await authClient.login(input));
