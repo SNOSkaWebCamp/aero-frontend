@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/Button';
 type Decision = Parameters<typeof bookingClient.decide>[1];
 type Outcome = Awaited<ReturnType<typeof bookingClient.decide>> | 'error';
 
-const messages: Record<Outcome, string> = {
+export const decisionMessages: Record<Outcome, string> = {
   ok: 'Решение сохранено.',
   conflict: 'Статус заявки уже изменился на сервере.',
   unauthorized: 'Сессия истекла. Проверьте вход, чтобы продолжить.',
@@ -26,22 +26,26 @@ export function useBookingDecision(reload: () => void) {
     inFlight.current = true;
     setPending(id);
     setOutcome(null);
+    let result: Outcome;
     try {
-      setOutcome(await bookingClient.decide(id, decision));
+      result = await bookingClient.decide(id, decision);
     } catch {
-      setOutcome('error');
-    } finally {
-      reload();
-      setPending(null);
-      inFlight.current = false;
+      result = 'error';
     }
+    if (decision.to_status !== 'dispute' || result === 'ok') {
+      setOutcome(result);
+      reload();
+    }
+    setPending(null);
+    inFlight.current = false;
+    return result;
   }
 
   return { decide, pending, outcome };
 }
 
 export function DecisionFeedback({ outcome }: { outcome: Outcome | null }) {
-  return outcome && <p className="mb-4 text-sm" role={outcome === 'ok' ? 'status' : 'alert'}>{messages[outcome]}</p>;
+  return outcome && <p className="mb-4 text-sm" role={outcome === 'ok' ? 'status' : 'alert'}>{decisionMessages[outcome]}</p>;
 }
 
 export function OwnerStatus({ booking }: { booking: BookingSummary }) {

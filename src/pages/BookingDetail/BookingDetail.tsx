@@ -6,6 +6,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
 import { paths } from '../../routes';
+import { DisputeDialog } from './DisputeDialog';
 import { BookingReadFeedback } from './BookingReadFeedback';
 import { bookingEquipment, bookingMoney, bookingPeriod } from './bookingPresentation';
 import { DecisionFeedback, OwnerDecision, OwnerStatus, useBookingDecision } from './OwnerDecision';
@@ -42,6 +43,7 @@ export function BookingDetailsContent({ booking, decision, owner, renter }: {
   const cancellation = booking.status === 'cancelled' ? history.find((event) => event.to_status === 'cancelled') : undefined;
   const expired = booking.status === 'cancelled' && reason === 'expired';
   const expiryComment = expired ? cancellation?.comment?.trim() : undefined;
+  const canDispute = booking.status === 'active' && (owner || renter);
   const canCancel = owner ? booking.status === 'confirmed'
     : renter && (booking.status === 'sent' || booking.status === 'confirmed');
   const cancelButton = canCancel && (
@@ -58,7 +60,7 @@ export function BookingDetailsContent({ booking, decision, owner, renter }: {
   const depositStatus = booking.deposit_status;
 
   return (
-    <div className={`grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(272px,384px)] md:gap-6 ${owner ? 'max-md:rounded-control max-md:border max-md:border-border max-md:bg-background max-md:p-4 max-md:[&>section]:border-0 max-md:[&>section]:p-0' : ''}`}>
+    <div className={`grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(272px,384px)] md:gap-6 ${(owner || canDispute) ? 'max-md:rounded-control max-md:border max-md:border-border max-md:bg-background max-md:p-4 max-md:[&>section]:border-0 max-md:[&>section]:p-0' : ''}`}>
       <section className={panel}>
         <h2 className="text-lg font-semibold text-navy">Сводка заявки</h2>
         <dl className="mt-4 grid gap-4 text-sm">
@@ -83,6 +85,7 @@ export function BookingDetailsContent({ booking, decision, owner, renter }: {
           </p>
         )}
         {renter && expired && <Link className="mt-3 inline-flex min-h-11 items-center text-sm underline" to={paths.catalog}>В каталог</Link>}
+        {!owner && canDispute && <div className="mt-4"><DisputeDialog booking={booking} decision={decision} /></div>}
         {!owner && cancelButton && <div className="mt-4">{cancelButton}</div>}
       </section>
       <section className={owner ? `${panel} md:col-start-2 md:row-start-2` : panel}>
@@ -101,6 +104,7 @@ export function BookingDetailsContent({ booking, decision, owner, renter }: {
           <h2 className="text-lg font-semibold text-navy">Статус заявки</h2>
           <div>{expired ? <StatusBadge status={booking.status} label="Отменена автоматически" /> : <OwnerStatus booking={booking} />}</div>
           <OwnerDecision booking={booking} pending={decision.pending} decide={decision.decide} />
+          {canDispute && <DisputeDialog booking={booking} decision={decision} />}
           {cancelButton}
         </section>
       )}

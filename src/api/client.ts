@@ -154,6 +154,8 @@ function isBookingSummary(value: unknown): value is BookingSummary {
 
 function isHistoryEntry(value: unknown): value is BookingHistoryEntry {
   return isRecord(value) && typeof value.id === 'string' && typeof value.to_status === 'string' &&
+    (value.from_status == null || typeof value.from_status === 'string') &&
+    (value.changed_by == null || typeof value.changed_by === 'string') &&
     (value.comment === null || typeof value.comment === 'string') &&
     typeof value.created_at === 'string' && Number.isFinite(Date.parse(value.created_at));
 }
@@ -182,6 +184,7 @@ async function readAuthorized<T>(
 
 type BookingDecision =
   | { to_status: 'confirmed' | 'active' | 'completed' }
+  | { to_status: 'dispute'; comment: string }
   | { to_status: 'cancelled'; cancel_reason: 'rejected_by_owner' | 'cancelled_by_renter' | 'cancelled_by_owner' };
 
 // shortcut: confirm the path and rejection codes when the booking router is published.

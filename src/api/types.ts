@@ -112,6 +112,8 @@ export interface BookingSummary extends BookingReceipt {
 
 export interface BookingHistoryEntry {
   id: string;
+  from_status?: string | null;
+  changed_by?: string | null;
   to_status: string;
   comment: string | null;
   created_at: string;
