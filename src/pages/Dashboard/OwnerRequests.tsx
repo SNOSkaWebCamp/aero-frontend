@@ -6,7 +6,7 @@ import { useResource } from '../../hooks/useResource';
 import { paths } from '../../routes';
 import { BookingReadFeedback } from '../BookingDetail/BookingReadFeedback';
 import { bookingEquipment, bookingMoney, bookingPeriod } from '../BookingDetail/bookingPresentation';
-import { DecisionFeedback, OwnerDecision, OwnerStatus, ownerRequestNote, useOwnerDecision } from '../BookingDetail/OwnerDecision';
+import { DecisionFeedback, OwnerDecision, OwnerStatus, ownerRequestNote, useBookingDecision } from '../BookingDetail/OwnerDecision';
 
 function OwnerRequestLink({ booking }: { booking: BookingSummary }) {
   return (
@@ -21,7 +21,7 @@ function OwnerRequestLink({ booking }: { booking: BookingSummary }) {
 
 export function OwnerRequests() {
   const list = useResource(bookingClient.incomingRequests, '');
-  const decision = useOwnerDecision(list.retry);
+  const decision = useBookingDecision(list.retry);
   const status = list.status === 'ready' ? list.data.status : list.status;
   const bookings = list.status === 'ready' && list.data.status === 'ok' ? list.data.data : [];
 

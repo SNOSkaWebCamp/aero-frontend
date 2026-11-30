@@ -180,6 +180,10 @@ async function readAuthorized<T>(
   return { status: 'ok', data: body };
 }
 
+type BookingDecision =
+  | { to_status: 'confirmed' | 'active' | 'completed' }
+  | { to_status: 'cancelled'; cancel_reason: 'rejected_by_owner' | 'cancelled_by_renter' | 'cancelled_by_owner' };
+
 // shortcut: confirm the path and rejection codes when the booking router is published.
 export const bookingClient = {
   list(status: string, signal: AbortSignal) {
@@ -199,7 +203,7 @@ export const bookingClient = {
       Array.isArray(body) && body.every(isBookingSummary),
     );
   },
-  async decide(id: string, decision: 'confirmed' | 'cancelled' | 'active' | 'completed') {
+  async decide(id: string, decision: BookingDecision) {
     const token = sessionStorage.getItem(tokenKey);
     if (!token) return 'unauthorized';
 
@@ -207,8 +211,7 @@ export const bookingClient = {
     const response = await request(`/bookings/${encodeURIComponent(id)}/status`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(decision === 'cancelled' ? { to_status: decision, cancel_reason: 'rejected_by_owner' } :
-        { to_status: decision }),
+      body: JSON.stringify(decision),
     });
     if (response.status === 401) return 'unauthorized';
     if (response.status === 403) return 'forbidden';

@@ -110,8 +110,8 @@ for (const surface of [listPath, detailPath]) {
     await expect(page.getByRole('alert')).toHaveText('Статус заявки уже изменился на сервере.');
     await expect(page.getByRole('button', { name: /^Подтвердить|^Отклонить/ })).toHaveCount(0);
     if (surface === listPath) await page.getByRole('link', { name: /Подробнее/ }).click();
-    await expect(page.getByText('Срок заявки истёк', { exact: true })).toBeVisible();
-    await expect(page.getByText('Событие с сервера')).toBeVisible();
+    await expect(page.getByText('Отменена автоматически', { exact: true })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Заявка отменена автоматически' })).toContainText('Событие с сервера');
     expect(patches).toBe(1);
   });
 }

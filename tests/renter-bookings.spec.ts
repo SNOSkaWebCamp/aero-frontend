@@ -153,7 +153,7 @@ test('фильтр в URL, пустая выдача и история отме�
   await expect(statusDialog.getByRole('button', { name: 'Отменены' })).toHaveAttribute('aria-pressed', 'true');
   await statusDialog.getByRole('button', { name: 'Закрыть' }).click();
   await page.getByRole('link', { name: item.title }).click();
-  await expect(page.getByText('Срок заявки истёк')).toBeVisible();
+  await expect(page.getByText('Отменена автоматически', { exact: true })).toBeVisible();
   const history = page.getByRole('heading', { name: 'История заявки' }).locator('..');
   await expect(history.getByRole('listitem').first()).toContainText('Время ожидания истекло.');
   await expect(history.locator('time').first()).toHaveAttribute('datetime', cancelled.status_history[1].created_at);

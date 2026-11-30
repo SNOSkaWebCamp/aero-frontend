@@ -16,7 +16,7 @@ const messages: Record<Outcome, string> = {
   error: 'Не удалось получить результат операции. Проверьте актуальный статус заявки.',
 };
 
-export function useOwnerDecision(reload: () => void) {
+export function useBookingDecision(reload: () => void) {
   const inFlight = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -78,7 +78,7 @@ export function OwnerDecision({ booking, pending, decide, compact }: {
             : ' Верните залог арендатору полностью.')}
         </p>
         <Button disabled={pending !== null} aria-busy={pending === id}
-          onClick={() => decide(id, handoff ? 'active' : 'completed')}>
+          onClick={() => decide(id, { to_status: handoff ? 'active' : 'completed' })}>
           {handoff ? (hasDeposit ? 'Отметить выдачу и залог' : 'Отметить выдачу') : 'Отметить возврат'}
         </Button>
       </>
@@ -88,7 +88,7 @@ export function OwnerDecision({ booking, pending, decide, compact }: {
 
   const suffix = compact ? '' : ' заявку';
   const confirm = (
-    <Button disabled={pending !== null} aria-busy={pending === id} onClick={() => decide(id, 'confirmed')}>
+    <Button disabled={pending !== null} aria-busy={pending === id} onClick={() => decide(id, { to_status: 'confirmed' })}>
       Подтвердить{suffix}
     </Button>
   );
@@ -96,7 +96,7 @@ export function OwnerDecision({ booking, pending, decide, compact }: {
     <Button variant="ghost" className={`border px-3.5 hover:no-underline ${compact
       ? 'border-[#f2a0ba] bg-[#ffe0ec] text-destructive hover:bg-[#ffcddd]'
       : 'border-border hover:bg-muted'}`}
-      disabled={pending !== null} aria-busy={pending === id} onClick={() => decide(id, 'cancelled')}>
+      disabled={pending !== null} aria-busy={pending === id} onClick={() => decide(id, { to_status: 'cancelled', cancel_reason: 'rejected_by_owner' })}>
       Отклонить{suffix}
     </Button>
   );
