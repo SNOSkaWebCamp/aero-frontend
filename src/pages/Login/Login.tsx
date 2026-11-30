@@ -1,2 +1,5 @@
-// Страница входа
-export const Login = () => { return <div>Login</div>; };
+import { AuthForm } from '../../components/AuthForm/AuthForm';
+
+export function Login() {
+  return <AuthForm mode="login" />;
+}

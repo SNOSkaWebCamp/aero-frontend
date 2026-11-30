@@ -1,2 +1,5 @@
-// Страница регистрации
-export const Register = () => { return <div>Register</div>; };
+import { AuthForm } from '../../components/AuthForm/AuthForm';
+
+export function Register() {
+  return <AuthForm mode="register" />;
+}
