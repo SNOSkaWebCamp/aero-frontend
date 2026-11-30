@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { generatePath, Link } from 'react-router-dom';
 import { bookingClient } from '../../api/client';
 import type { BookingSummary } from '../../api/types';
@@ -10,7 +11,7 @@ import { DecisionFeedback, OwnerDecision, OwnerStatus, ownerRequestNote, useBook
 
 function OwnerRequestLink({ booking }: { booking: BookingSummary }) {
   return (
-    <Button asChild className="w-full no-underline lg:border lg:border-[#f2a0ba] lg:bg-[#ffe0ec] lg:px-1 lg:text-destructive lg:hover:bg-[#ffcddd]">
+    <Button asChild variant="secondary" className="w-full lg:px-1">
       <Link to={generatePath(paths.booking, { id: encodeURIComponent(booking.id) })}
         aria-label={`Подробнее о заявке на ${bookingEquipment(booking)}`}>
         Подробнее
@@ -22,19 +23,24 @@ function OwnerRequestLink({ booking }: { booking: BookingSummary }) {
 export function OwnerRequests() {
   const list = useResource(bookingClient.incomingRequests, '');
   const decision = useBookingDecision(list.retry);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (decision.outcome) heading.current?.focus({ preventScroll: true });
+  }, [decision.outcome]);
   const status = list.status === 'ready' ? list.data.status : list.status;
   const bookings = list.status === 'ready' && list.data.status === 'ok' ? list.data.data : [];
 
   return (
     <section className="mx-auto max-w-[1200px]" aria-labelledby="owner-requests-title">
-      <h1 id="owner-requests-title" className="mb-6 text-[26px] font-bold text-navy md:text-[32px]">Входящие заявки</h1>
+      <h1 ref={heading} tabIndex={-1} id="owner-requests-title" className="mb-6 text-[26px] font-bold text-navy md:text-[32px]">Входящие заявки</h1>
       <DecisionFeedback outcome={decision.outcome} />
       {status !== 'ok' ? <BookingReadFeedback status={status} retry={list.retry} /> : bookings.length === 0 ? (
         <p role="status" className="rounded-control border border-border p-4">Входящих заявок пока нет.</p>
       ) : (
         <>
           <div className="hidden overflow-hidden rounded-control border border-border lg:block">
-            <table aria-label="Входящие заявки" className="w-full table-fixed text-left text-sm [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-3">
+            <table aria-label="Входящие заявки" className="w-full table-fixed text-left text-sm [&_td]:wrap-anywhere [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-3">
               <thead className="bg-muted text-navy">
                 <tr>
                   <th scope="col" className="w-[23%]">Оборудование</th>
@@ -60,7 +66,7 @@ export function OwnerRequests() {
                   {ownerRequestNote(booking) && (
                     <tr className="bg-muted/45">
                       <td colSpan={7}>
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                           <OwnerDecision booking={booking} pending={decision.pending} decide={decision.decide} compact />
                         </div>
                       </td>

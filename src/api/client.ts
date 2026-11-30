@@ -1,5 +1,5 @@
 import { dateTime, rentalDays } from '../dates';
-import { isBookingStatus, type BookingDetail, type BookingHistoryEntry, type BookingReadResult, type BookingSummary } from './types';
+import { isBookingStatus, isCategoryId, type BookingDetail, type BookingHistoryEntry, type BookingReadResult, type BookingSummary } from './types';
 import { AuthError, type AuthClient, type AuthField, type BookingCreate, type BookingReceipt, type BookingResult, type BusyDateRange, type Category, type Credentials, type Equipment, type EquipmentPage, type EquipmentInput, type Session } from './types';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
@@ -121,14 +121,15 @@ function isMoney(value: unknown): value is string {
 
 function isEquipment(value: unknown): value is Equipment {
   return isRecord(value) && typeof value.id === 'string' && typeof value.owner_id === 'string' &&
-    Number.isSafeInteger(value.category_id) && typeof value.title === 'string' &&
+    (value.owner_name == null || typeof value.owner_name === 'string') &&
+    isCategoryId(value.category_id) && typeof value.title === 'string' &&
     (value.description === null || typeof value.description === 'string') &&
     isMoney(value.price_per_day) && isMoney(value.deposit) &&
     typeof value.is_active === 'boolean' && typeof value.created_at === 'string';
 }
 
 function isCategory(value: unknown): value is Category {
-  return isRecord(value) && Number.isSafeInteger(value.id) &&
+  return isRecord(value) && isCategoryId(value.id) &&
     typeof value.name === 'string' && typeof value.slug === 'string';
 }
 
@@ -147,8 +148,8 @@ function isBookingReceipt(value: unknown): value is BookingReceipt {
 
 function isBookingSummary(value: unknown): value is BookingSummary {
   return isRecord(value) && isBookingStatus(value.status) &&
-    (value.equipment_title === undefined || typeof value.equipment_title === 'string') &&
-    (value.renter_name === undefined || typeof value.renter_name === 'string') &&
+    (value.equipment_title == null || typeof value.equipment_title === 'string') &&
+    (value.renter_name == null || typeof value.renter_name === 'string') &&
     (value.cancel_reason == null || typeof value.cancel_reason === 'string') && isBookingReceipt(value);
 }
 
@@ -254,7 +255,7 @@ export const bookingClient = {
 async function getCatalogJson(path: string, signal: AbortSignal): Promise<unknown> {
   const response = await request(path, { signal });
   if (!response.ok) throw new Error(`Catalog HTTP ${response.status}`);
-  return response.json();
+  return readJson(response);
 }
 
 // shortcut: routes and response envelopes are provisional until the catalog router is published.
@@ -275,7 +276,7 @@ export const catalogClient = {
   async list(query: string, signal: AbortSignal): Promise<EquipmentPage> {
     const body = await getCatalogJson(`/equipment?${query}`, signal);
     if (
-      !isRecord(body) || !Array.isArray(body.items) || !body.items.every(isEquipment) ||
+      !isRecord(body) || !Array.isArray(body.items) || !body.items.every((item) => isEquipment(item) && item.is_active) ||
       typeof body.total !== 'number' || !Number.isSafeInteger(body.total) || body.total < 0 ||
       typeof body.page !== 'number' || !Number.isSafeInteger(body.page) || body.page < 1 ||
       typeof body.size !== 'number' || !Number.isSafeInteger(body.size) || body.size < 1

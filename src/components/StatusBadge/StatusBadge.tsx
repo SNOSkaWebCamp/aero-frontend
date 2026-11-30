@@ -11,7 +11,7 @@ const colors: Record<BookingStatus, string> = {
 
 export function StatusBadge({ status, label = bookingStatusLabels[status] }: { status: BookingStatus; label?: string }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-1 text-sm font-medium ${colors[status]}`}>
+    <span className={`inline-block max-w-full rounded-full px-2.5 py-1 text-sm font-medium wrap-anywhere ${colors[status]}`}>
       {label}
     </span>
   );

@@ -40,8 +40,13 @@ export interface AuthClient {
   logout(): Promise<void>;
 }
 
+export function isCategoryId(value: unknown): value is number | string {
+  return Number.isSafeInteger(value) || (typeof value === 'string' &&
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value));
+}
+
 export interface Category {
-  id: number;
+  id: number | string;
   name: string;
   slug: string;
 }
@@ -49,7 +54,8 @@ export interface Category {
 export interface Equipment {
   id: string;
   owner_id: string;
-  category_id: number;
+  owner_name?: string | null;
+  category_id: Category['id'];
   title: string;
   description: string | null;
   price_per_day: string;
@@ -104,8 +110,8 @@ export function isBookingStatus(value: unknown): value is BookingStatus {
 }
 
 export interface BookingSummary extends BookingReceipt {
-  equipment_title?: string;
-  renter_name?: string;
+  equipment_title?: string | null;
+  renter_name?: string | null;
   status: BookingStatus;
   cancel_reason?: string | null;
 }

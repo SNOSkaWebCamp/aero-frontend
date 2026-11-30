@@ -32,7 +32,7 @@ export function useBookingDecision(reload: () => void) {
     } catch {
       result = 'error';
     }
-    if (decision.to_status !== 'dispute' || result === 'ok') {
+    if (decision.to_status !== 'dispute' || result !== 'error') {
       setOutcome(result);
       reload();
     }
@@ -97,9 +97,7 @@ export function OwnerDecision({ booking, pending, decide, compact }: {
     </Button>
   );
   const decline = (
-    <Button variant="ghost" className={`border px-3.5 hover:no-underline ${compact
-      ? 'border-[#f2a0ba] bg-[#ffe0ec] text-destructive hover:bg-[#ffcddd]'
-      : 'border-border hover:bg-muted'}`}
+    <Button variant={compact ? "secondary" : "outline"}
       disabled={pending !== null} aria-busy={pending === id} onClick={() => decide(id, { to_status: 'cancelled', cancel_reason: 'rejected_by_owner' })}>
       Отклонить{suffix}
     </Button>
@@ -107,7 +105,7 @@ export function OwnerDecision({ booking, pending, decide, compact }: {
   return (
     <>
       <p className="text-sm">{pending === id ? 'Сохраняем решение…' : note}</p>
-      <div className={compact ? 'flex gap-3' : 'grid gap-2'}>
+      <div className={compact ? 'flex flex-wrap gap-3' : 'grid gap-2'}>
         {compact ? <>{decline}{confirm}</> : <>{confirm}{decline}</>}
       </div>
     </>

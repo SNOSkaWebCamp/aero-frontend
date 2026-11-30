@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { afterAuth, authLink, canAccess, paths } from '../../routes';
-import { PlaceholderPage } from './PlaceholderPage';
+import { RouteMessage } from './RouteMessage';
 
 export function GuestRoute({ registration = false }: { registration?: boolean }) {
   const { sessionStatus, session } = useAuth();
@@ -24,7 +24,7 @@ export function RequireAccess() {
   }
   if (!canAccess(pathname, session.role)) {
     return (
-      <PlaceholderPage title="Доступ ограничен" description="Этот раздел недоступен для вашей роли." />
+      <RouteMessage title="Доступ ограничен" description="Этот раздел недоступен для вашей роли." />
     );
   }
   return <Outlet />;

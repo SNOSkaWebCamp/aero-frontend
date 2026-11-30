@@ -25,6 +25,7 @@ for (const role of ['renter', 'owner'] as const) {
     await page.getByRole('button', { name: 'Создать аккаунт' }).click();
     await expect(page).toHaveURL(role === 'owner' ? '/owner/equipment' : '/');
     await page.getByRole('button', { name: 'Аккаунт' }).click();
+    await expect(page.getByRole('group', { name: 'Аккаунт' }).getByText(role === 'owner' ? 'Владелец' : 'Арендатор', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Выйти' }).click();
     await expect(page.getByRole('link', { name: 'Войти', exact: true })).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem('aero.accessToken'))).toBeNull();
@@ -62,7 +63,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Создать аккаунт' }).click();
     const name = page.getByLabel('Имя', { exact: true });
     await expect(name).toBeFocused();
-    await expect(name).toHaveAccessibleDescription('Введите имя длиной до 255 символов.');
+    await expect(name).toHaveAccessibleDescription('Укажите имя, чтобы мы знали, как к вам обращаться.');
     await name.fill('Тест');
     await credentials(page);
     await page.route('**/api/auth/register', (route) => route.fulfill({ status: 409 }));

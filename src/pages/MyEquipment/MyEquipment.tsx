@@ -10,7 +10,7 @@ import { paths } from '../../routes';
 import { bookingMoney } from '../BookingDetail/bookingPresentation';
 import { EquipmentFeedback } from './EquipmentFeedback';
 
-const columns = 'lg:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_2fr]';
+const columns = 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]';
 const titleClass = 'text-[26px] font-bold text-navy md:text-[32px]';
 
 export function MyEquipment() {
@@ -20,6 +20,7 @@ export function MyEquipment() {
   const { state } = useLocation();
   const [notice, setNotice] = useState('');
   const [error, setError] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const pendingRef = useRef(false);
   const [pending, setPending] = useState(false);
   const status = list.status === 'ready' ? list.data.status : list.status;
@@ -39,6 +40,7 @@ export function MyEquipment() {
     } catch {
       setError(true);
     } finally {
+      if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
       list.retry();
       pendingRef.current = false;
       setPending(false);
@@ -48,8 +50,8 @@ export function MyEquipment() {
   return (
     <section className="mx-auto max-w-[1200px]" aria-labelledby="my-equipment-title">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 id="my-equipment-title" className={titleClass}>Мои объявления</h1>
-        <Button asChild className="no-underline"><Link to={paths.newEquipment}>Добавить объявление</Link></Button>
+        <h1 id="my-equipment-title" ref={heading} tabIndex={-1} className={titleClass}>Мои объявления</h1>
+        <Button asChild><Link to={paths.newEquipment}>Добавить объявление</Link></Button>
       </div>
       {pending && <p role="status" className="mb-4">Сохраняем видимость…</p>}
       {error ? <p role="alert" className="mb-4 text-destructive">Не удалось подтвердить изменение видимости. Проверяем состояние объявления.</p> :
@@ -74,17 +76,17 @@ export function MyEquipment() {
                       </p>
                     )}
                   </div>
-                  <p className="text-sm"><span className="lg:sr-only">Цена за день </span>{bookingMoney(item.price_per_day)}</p>
-                  <p className="text-sm"><span className="lg:sr-only">Залог </span>{bookingMoney(item.deposit)}</p>
-                  <span className={'w-fit rounded-full px-3 py-1 text-sm font-semibold ' +
+                  <p className="text-sm wrap-anywhere"><span className="lg:sr-only">Цена за день </span>{bookingMoney(item.price_per_day)}</p>
+                  <p className="text-sm wrap-anywhere"><span className="lg:sr-only">Залог </span>{bookingMoney(item.deposit)}</p>
+                  <span className={'w-fit max-w-full rounded-full px-3 py-1 text-sm font-semibold wrap-anywhere ' +
                     (item.is_active ? 'bg-muted text-navy' : 'bg-gray-100 text-gray-700')}>
                     {item.is_active ? 'Опубликовано' : 'Скрыто'}
                   </span>
                   <div className="grid gap-2 lg:flex lg:flex-wrap">
-                    <Button asChild className="no-underline">
+                    <Button asChild>
                       <Link to={generatePath(paths.editEquipment, { id: encodeURIComponent(item.id) })}>Редактировать</Link>
                     </Button>
-                    <Button variant="ghost" className="border border-input px-3 text-navy" disabled={pending}
+                    <Button variant="outline" disabled={pending}
                       onClick={() => void changeVisibility(item)}>
                       {item.is_active ? 'Скрыть' : 'Показать в каталоге'}
                     </Button>

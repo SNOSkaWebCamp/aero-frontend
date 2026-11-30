@@ -10,9 +10,9 @@ import { RadioGroup, RadioGroupItem } from '../ui/RadioGroup';
 type FieldErrors = Partial<Record<AuthField, string>>;
 
 const validationMessages: Record<AuthField, string> = {
-  name: 'Введите имя длиной до 255 символов.',
-  email: 'Введите корректный email.',
-  password: 'Введите пароль длиной от 8 до 128 символов.',
+  name: 'Укажите имя, чтобы мы знали, как к вам обращаться.',
+  email: 'Проверьте адрес. Например, name@example.com.',
+  password: 'Пароль должен быть от 8 до 128 символов.',
   role: 'Выберите роль.',
 };
 
@@ -66,7 +66,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     const fields: FieldErrors = {};
     setFormError('');
     if (registering && (!normalizedName || [...normalizedName].length > 255)) {
-      fields.name = validationMessages.name;
+      fields.name = normalizedName ? 'Имя слишком длинное. Введите до 255 символов.' : validationMessages.name;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       fields.email = validationMessages.email;

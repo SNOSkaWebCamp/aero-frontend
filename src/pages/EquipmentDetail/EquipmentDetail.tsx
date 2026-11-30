@@ -24,10 +24,10 @@ function BookingConfirmation({ title, booking }: { title: string; booking: Booki
   useEffect(() => { heading.current?.focus(); }, []);
 
   return (
-    <section aria-labelledby="confirmation-title" className="mx-auto mt-6 max-w-lg md:mt-12">
+    <section aria-labelledby="confirmation-title" className="mx-auto w-full max-w-[588px] rounded-control border border-border p-[18px] pt-8 md:mt-11 md:p-8">
       <div className="text-center">
-        <div aria-hidden="true" className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-gray-100">
-          <span className="block h-3 w-5 -translate-y-0.5 -rotate-45 border-b-[2.5px] border-l-[2.5px] border-primary" />
+        <div aria-hidden="true" className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-muted">
+          <span className="block h-3 w-5 -translate-y-[2px] -rotate-45 border-b-[2.5px] border-l-[2.5px] border-primary" />
         </div>
         <h1 ref={heading} tabIndex={-1} id="confirmation-title" className="text-[26px] font-bold text-navy md:text-[32px]">Заявка отправлена</h1>
         <p className="mt-2">На ответ владельца отводится до 24 часов.</p>
@@ -171,7 +171,7 @@ function BookingDates({ item, busy, onCreated }: {
       )}
       {sessionStatus === 'unavailable' && <p role="alert" className="mt-3 text-sm">Не удалось проверить сессию.</p>}
       {(sessionStatus === 'unavailable' || bookingError === 'unauthorized') && (
-        <Button type="button" variant="ghost" className="mt-3 w-full" onClick={() => { setError(undefined); retrySession(); }}>
+        <Button type="button" variant="link" className="mt-3 w-full" onClick={() => { setError(undefined); retrySession(); }}>
           Проверить сессию
         </Button>
       )}
@@ -186,8 +186,13 @@ function BookingDates({ item, busy, onCreated }: {
   );
 }
 
+const backToCatalog = (
+  <Link to={paths.catalog} className="inline-flex min-h-11 items-center text-sm text-navy">← Назад в каталог</Link>
+);
+
 function EquipmentContent({ item }: { item: Equipment }) {
   const { session } = useAuth();
+  const bookingSection = useRef<HTMLElement>(null);
   const { hash } = useLocation();
   const busy = useResource(catalogClient.busyRanges, item.id);
   const categories = useResource(loadCategories, '');
@@ -195,38 +200,47 @@ function EquipmentContent({ item }: { item: Equipment }) {
   const [booking, setBooking] = useState<BookingReceipt>();
 
   useEffect(() => {
-    if (hash === '#booking') document.getElementById('booking')?.scrollIntoView();
+    if (hash === '#booking') {
+      bookingSection.current?.focus({ preventScroll: true });
+    }
+  }, [hash]);
+
+  useEffect(() => {
+    if (hash === '#booking' && busy.status === 'ready') bookingSection.current?.scrollIntoView();
   }, [hash, busy.status]);
 
   if (booking && booking.renter_id === session?.id) return <BookingConfirmation title={item.title} booking={booking} />;
 
   return (
-    <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_384px]">
-      <article className="min-w-0 wrap-anywhere">
-        {category && <p className="mb-1 text-sm text-muted-foreground">{category.name}</p>}
-        <h1 className="text-[26px] leading-tight font-bold text-navy md:text-[32px]">{item.title}</h1>
-        <h2 className="mt-6 text-xl font-semibold text-navy">Описание</h2>
-        <p className="mt-2 whitespace-pre-wrap">{item.description?.trim() || 'Описание не указано.'}</p>
-        <h2 className="mt-6 text-xl font-semibold text-navy">Владелец</h2>
-        <p className="mt-2">{session?.id === item.owner_id ? session.name : 'Имя владельца не указано.'}</p>
-      </article>
+    <>
+      {backToCatalog}
+      <div className="mt-5 grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_clamp(358px,32vw,384px)]">
+        <article className="min-w-0 wrap-anywhere">
+          {category && <p className="mb-1 text-sm text-muted-foreground">{category.name}</p>}
+          <h1 className="text-[26px] leading-tight font-bold text-navy md:text-[32px]">{item.title}</h1>
+          <h2 className="mt-6 text-xl font-semibold text-navy">Описание</h2>
+          <p className="mt-2 whitespace-pre-wrap">{item.description?.trim() || 'Описание не указано.'}</p>
+          <h2 className="mt-6 text-xl font-semibold text-navy">Владелец</h2>
+          <p className="mt-2">{session?.id === item.owner_id ? session.name : item.owner_name?.trim() || 'Имя владельца не указано.'}</p>
+        </article>
 
-      <section id="booking" aria-labelledby="booking-title" className="min-w-0 rounded-control border border-border p-4 sm:p-6">
-        <h2 id="booking-title" className="text-xl font-semibold text-navy">Бронирование</h2>
-        <p className="mt-2 border-b border-border pb-3 text-2xl font-bold text-navy">{currency.format(Number(item.price_per_day))} / день</p>
-        {busy.status === 'ready' ? <BookingDates key={session?.id} item={item} busy={busy.data} onCreated={setBooking} /> : (
-          <>
-            <p className="mt-3 text-sm">Залог {currency.format(Number(item.deposit))}</p>
-            {busy.status === 'loading' ? <p className="mt-2 text-sm" role="status">Загружаем доступность…</p> : (
-              <div className="mt-2 text-sm">
-                <p role="alert">Не удалось загрузить занятые даты.</p>
-                <Button variant="ghost" onClick={busy.retry}>Повторить загрузку дат</Button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-    </div>
+        <section ref={bookingSection} id="booking" tabIndex={-1} aria-labelledby="booking-title" className="min-w-0 scroll-mt-4 rounded-control border border-border p-4 lg:p-6">
+          <h2 id="booking-title" className="text-xl font-semibold text-navy">Бронирование</h2>
+          <p className="mt-2 border-b border-border pb-3 text-2xl font-bold text-navy">{currency.format(Number(item.price_per_day))} / день</p>
+          {busy.status === 'ready' ? <BookingDates key={session?.id} item={item} busy={busy.data} onCreated={setBooking} /> : (
+            <>
+              <p className="mt-3 text-sm">Залог {currency.format(Number(item.deposit))}</p>
+              {busy.status === 'loading' ? <p className="mt-2 text-sm" role="status">Загружаем доступность…</p> : (
+                <div className="mt-2 text-sm">
+                  <p role="alert">Не удалось загрузить занятые даты.</p>
+                  <Button variant="link" onClick={busy.retry}>Повторить загрузку дат</Button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </>
   );
 }
 
@@ -236,12 +250,12 @@ export function EquipmentDetail() {
 
   return (
     <div className="mx-auto max-w-[1200px]">
-      <Link to={paths.catalog} className="inline-flex min-h-11 items-center text-sm text-navy">← Назад в каталог</Link>
+      {(detail.status !== 'ready' || !detail.data) && backToCatalog}
       {detail.status === 'loading' && <p role="status">Загружаем оборудование…</p>}
       {detail.status === 'error' && (
         <div>
           <p role="alert">Не удалось загрузить карточку оборудования.</p>
-          <Button variant="ghost" onClick={detail.retry}>Повторить загрузку карточки</Button>
+          <Button variant="link" onClick={detail.retry}>Повторить загрузку карточки</Button>
         </div>
       )}
       {detail.status === 'ready' && (detail.data

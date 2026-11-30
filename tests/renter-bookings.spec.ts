@@ -4,7 +4,7 @@ import { mockCategories, mockEquipment, mockEquipmentList } from '../dev/mockCat
 
 const item = mockEquipment[0];
 const card = `/equipment/${item.id}`;
-const renter = { id: 'renter-test', email: 'renter@example.com', name: 'Арендатор', role: { role_name: 'renter' } };
+const renter = { id: 'renter-test', email: 'renter@example.com', name: 'Алексей', role: { role_name: 'renter' } };
 const input = { equipment_id: item.id, start_date: '2027-03-27', end_date: '2027-03-28' };
 const sent: BookingDetail = {
   ...input,
@@ -89,6 +89,9 @@ for (const width of [390, 1440]) {
     if (width === 1440) {
       const triggerBox = (await statusButton.boundingBox())!;
       const popoverBox = (await statusPanel.boundingBox())!;
+      expect(popoverBox.width).toBeLessThan(220);
+      const closeBox = (await statusPanel.getByRole('button', { name: 'Закрыть' }).boundingBox())!;
+      expect(closeBox.x - popoverBox.x).toBeLessThan(24);
       expect(popoverBox.y - (triggerBox.y + triggerBox.height)).toBeCloseTo(8);
       expect(popoverBox.x + popoverBox.width).toBeCloseTo(triggerBox.x + triggerBox.width);
       await page.getByRole('heading', { name: 'Мои заявки' }).click();
@@ -111,6 +114,8 @@ for (const width of [390, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const header = page.getByRole('navigation', { name: 'Основная навигация' });
     const bookingsLink = header.getByRole('link', { name: 'Мои заявки' });
+    await expect(bookingsLink).toHaveCSS('font-weight', '700');
+    await expect(bookingsLink).toHaveCSS('text-decoration-line', 'none');
     const account = header.getByRole('button', { name: 'Аккаунт' });
     const linkBox = (await bookingsLink.boundingBox())!;
     const accountBox = (await account.boundingBox())!;
@@ -119,6 +124,7 @@ for (const width of [390, 1440]) {
     await account.press('Enter');
     const panel = header.getByRole('group', { name: 'Аккаунт' });
     await expect(panel.getByText(renter.name)).toBeVisible();
+    await expect(panel.getByText('Арендатор', { exact: true })).toBeVisible();
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.y).toBeGreaterThanOrEqual(accountBox.y + accountBox.height);
     expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(width);

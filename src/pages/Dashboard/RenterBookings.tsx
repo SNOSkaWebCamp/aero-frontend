@@ -4,6 +4,7 @@ import { bookingClient } from '../../api/client';
 import { bookingStatusLabels, isBookingStatus, type BookingStatus, type BookingSummary } from '../../api/types';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Button } from '../../components/ui/Button';
+import { Popover } from '../../components/ui/Popover';
 import { useResource } from '../../hooks/useResource';
 import { paths } from '../../routes';
 import { BookingReadFeedback } from '../BookingDetail/BookingReadFeedback';
@@ -15,7 +16,6 @@ const statusOptions = {
   dispute: 'В споре',
   active: 'Активные',
 } satisfies Partial<Record<BookingStatus, string>>;
-const filterButton = 'border border-[#f2a0ba] bg-[#ffe0ec] font-semibold text-primary hover:bg-[#ffcddd] hover:text-destructive hover:no-underline';
 
 function StatusFilterContent({ titleId, filter, mobile, onSelect, onClose }: {
   titleId: string;
@@ -28,8 +28,7 @@ function StatusFilterContent({ titleId, filter, mobile, onSelect, onClose }: {
 
   return (
     <>
-      <h2 id={titleId} className="text-xl font-semibold">Статус заявки</h2>
-      <p className="mt-4 font-semibold">Показать заявки</p>
+      <h2 id={titleId} className="text-base font-semibold text-navy">Статус заявки</h2>
       <div className="mt-2 grid gap-1">
         {options.map(([status, label]) => (
           <Button
@@ -44,7 +43,7 @@ function StatusFilterContent({ titleId, filter, mobile, onSelect, onClose }: {
           </Button>
         ))}
       </div>
-      <Button variant="ghost" className={`${filterButton} mt-4 ml-auto flex px-4`} onClick={onClose}>
+      <Button variant="secondary" className="mt-3" onClick={onClose}>
         Закрыть
       </Button>
     </>
@@ -64,26 +63,28 @@ function BookingList({ bookings, filter }: { bookings: BookingSummary[]; filter:
 
   return (
     <>
-      <table aria-label="Мои заявки" className="hidden w-full table-fixed text-left text-sm md:table [&_td]:px-4 [&_td]:py-4 [&_th]:px-4 [&_th]:py-3">
+      <table aria-label="Мои заявки" className="hidden w-full table-fixed text-left text-sm md:table [&_td]:wrap-anywhere [&_td]:px-2 [&_td]:py-4 [&_th]:wrap-anywhere [&_th]:px-2 [&_th]:py-3 lg:[&_td]:px-4 lg:[&_th]:px-4">
         <thead className="bg-muted text-navy">
           <tr>
-            <th scope="col" className="w-[25%]">Оборудование</th>
-            <th scope="col" className="w-[25%]">Период аренды</th>
-            <th scope="col">Стоимость</th>
+            <th scope="col" className="w-[23%]">Оборудование</th>
+            <th scope="col" className="w-[23%]">Период аренды</th>
+            <th scope="col" className="w-[14%]">Стоимость</th>
             <th scope="col">Залог</th>
-            <th scope="col">Статус</th>
+            <th scope="col" className="w-[16%]">Статус</th>
+            <th scope="col" className="w-[14%]"><span className="sr-only">Детали</span></th>
           </tr>
         </thead>
         <tbody>
           {rows.map(({ booking, title, period, total, deposit, href }) => (
             <tr key={booking.id} className="border-b border-border align-top">
-              <td className="font-medium wrap-anywhere">
-                <Link to={href} state={state}>{title}</Link>
-              </td>
+              <td className="font-medium">{title}</td>
               <td>{period}</td>
               <td>{total}</td>
               <td>{deposit}</td>
               <td><StatusBadge status={booking.status} /></td>
+              <td><Button asChild variant="secondary" className="w-full px-1">
+                <Link to={href} state={state} aria-label={`Подробнее: ${title}`}>Подробнее</Link>
+              </Button></td>
             </tr>
           ))}
         </tbody>
@@ -92,9 +93,7 @@ function BookingList({ bookings, filter }: { bookings: BookingSummary[]; filter:
         {rows.map(({ booking, title, period, total, deposit, href }) => (
           <li key={booking.id} className="rounded-control border border-border p-4">
             <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <h2 className="min-w-0 font-semibold wrap-anywhere">
-                <Link className="inline-flex min-h-11 items-center" to={href} state={state}>{title}</Link>
-              </h2>
+              <h2 className="min-w-0 font-semibold wrap-anywhere">{title}</h2>
               <StatusBadge status={booking.status} />
             </div>
             <dl className="mt-2 grid gap-2 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-x-3">
@@ -102,6 +101,9 @@ function BookingList({ bookings, filter }: { bookings: BookingSummary[]; filter:
               <div><dt>Стоимость</dt><dd>{total}</dd></div>
               <div><dt>Залог</dt><dd>{deposit}</dd></div>
             </dl>
+            <Button asChild variant="secondary" className="mt-3 w-full">
+              <Link to={href} state={state} aria-label={`Подробнее: ${title}`}>Подробнее</Link>
+            </Button>
           </li>
         ))}
       </ul>
@@ -129,8 +131,8 @@ export function RenterBookings() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 md:mb-7">
         <h1 id="renter-bookings-title" className="text-[26px] font-bold text-navy md:text-[32px]">Мои заявки</h1>
         <Button
-          variant="ghost"
-          className={`${filterButton} ml-auto min-w-32 px-3.5 md:hidden`}
+          variant="secondary"
+          className="ml-auto min-w-32 text-primary md:hidden"
           aria-haspopup="dialog"
           aria-describedby={filter ? 'applied-booking-status' : undefined}
           onClick={() => dialog.current?.showModal()}
@@ -138,8 +140,8 @@ export function RenterBookings() {
           Статусы
         </Button>
         <Button
-          variant="ghost"
-          className={`${filterButton} ml-auto hidden min-w-[168px] px-3.5 md:inline-flex`}
+          variant="secondary"
+          className="ml-auto hidden min-w-[168px] text-primary md:inline-flex"
           aria-haspopup="dialog"
           aria-describedby={filter ? 'applied-booking-status' : undefined}
           popoverTarget="booking-status-popover"
@@ -148,20 +150,19 @@ export function RenterBookings() {
         </Button>
         {filter && <span id="applied-booking-status" className="sr-only">Выбрано: {bookingStatusLabels[filter]}</span>}
       </div>
-      <div
+      <Popover
         id="booking-status-popover"
         ref={popover}
-        popover="auto"
         role="dialog"
         aria-labelledby="desktop-booking-status-title"
-        className="fixed inset-auto top-[164px] right-[max(1rem,calc((100%-1200px)/2))] m-0 w-[330px] max-h-[calc(100dvh-1rem)] overflow-auto rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl supports-[position-area:bottom_span-left]:top-auto supports-[position-area:bottom_span-left]:right-auto supports-[position-area:bottom_span-left]:mt-2 [position-area:bottom_span-left] [position-try-fallbacks:flip-block] max-md:hidden"
+        className="max-md:hidden"
       >
         <StatusFilterContent titleId="desktop-booking-status-title" filter={filter} onSelect={applyStatus} onClose={() => popover.current?.hidePopover()} />
-      </div>
+      </Popover>
       <dialog
         ref={dialog}
         aria-labelledby="booking-status-title"
-        className="m-auto w-[calc(100%-2rem)] max-w-[330px] rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-navy/40 md:hidden"
+        className="m-auto w-[calc(100%-2rem)] max-w-[330px] rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-navy/40"
         onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
       >
         <StatusFilterContent titleId="booking-status-title" filter={filter} mobile onSelect={applyStatus} onClose={() => dialog.current?.close()} />

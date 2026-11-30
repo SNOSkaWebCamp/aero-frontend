@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { bookingClient } from '../../api/client';
 import { bookingStatusLabels, isBookingStatus, type BookingDetail as BookingData } from '../../api/types';
@@ -47,7 +48,7 @@ export function BookingDetailsContent({ booking, decision, owner, renter }: {
   const canCancel = owner ? booking.status === 'confirmed'
     : renter && (booking.status === 'sent' || booking.status === 'confirmed');
   const cancelButton = canCancel && (
-    <Button variant="ghost" className="border border-border px-3.5 hover:bg-muted hover:no-underline"
+    <Button variant="outline"
       disabled={decision.pending !== null} aria-busy={decision.pending === booking.id}
       onClick={() => decision.decide(booking.id, {
         to_status: 'cancelled',
@@ -60,7 +61,7 @@ export function BookingDetailsContent({ booking, decision, owner, renter }: {
   const depositStatus = booking.deposit_status;
 
   return (
-    <div className={`grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(272px,384px)] md:gap-6 ${(owner || canDispute) ? 'max-md:rounded-control max-md:border max-md:border-border max-md:bg-background max-md:p-4 max-md:[&>section]:border-0 max-md:[&>section]:p-0' : ''}`}>
+    <div className={`grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_clamp(272px,35vw,384px)] md:gap-6 ${(owner || canDispute) ? 'max-md:rounded-control max-md:border max-md:border-border max-md:bg-background max-md:p-4 max-md:[&>section]:border-0 max-md:[&>section]:p-0' : ''}`}>
       <section className={panel}>
         <h2 className="text-lg font-semibold text-navy">Сводка заявки</h2>
         <dl className="mt-4 grid gap-4 text-sm">
@@ -137,7 +138,12 @@ function BookingDetailRoute({ id }: { id: string }) {
   const { session } = useAuth();
   const { state } = useLocation();
   const detail = useResource(bookingClient.detail, id);
+  const heading = useRef<HTMLHeadingElement>(null);
   const decision = useBookingDecision(detail.retry);
+
+  useEffect(() => {
+    if (decision.outcome) heading.current?.focus({ preventScroll: true });
+  }, [decision.outcome]);
   const owner = session?.role === 'owner';
   const filter = isBookingStatus(state?.bookingStatus) ? `?status=${state.bookingStatus}` : '';
 
@@ -146,7 +152,7 @@ function BookingDetailRoute({ id }: { id: string }) {
       <Link className="inline-flex min-h-11 items-center text-sm" to={owner ? paths.ownerRequests : paths.bookings + filter}>
         {owner ? 'К входящим заявкам' : 'К моим заявкам'}
       </Link>
-      <h1 className="mt-2 mb-6 text-[26px] font-bold text-navy md:text-[32px]">Детали заявки</h1>
+      <h1 ref={heading} tabIndex={-1} className="mt-2 mb-6 text-[26px] font-bold text-navy md:text-[32px]">Детали заявки</h1>
       <DecisionFeedback outcome={decision.outcome} />
       {detail.status !== 'ready' ? <BookingReadFeedback status={detail.status} retry={detail.retry} /> :
         detail.data.status === 'ok' ? (

@@ -4,12 +4,16 @@ import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 
 const buttonVariants = cva(
-  'inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-sm transition-colors disabled:cursor-default disabled:opacity-65 disabled:aria-busy:cursor-wait',
+  'inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center justify-center rounded-control text-center text-sm leading-snug no-underline wrap-anywhere transition-[color,background-color,border-color] disabled:cursor-default disabled:opacity-65 disabled:aria-busy:cursor-wait',
   {
     variants: {
       variant: {
         default: 'bg-primary px-3.5 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover',
-        ghost: 'text-inherit hover:underline',
+        secondary: 'border border-accent-border bg-accent px-3.5 py-2.5 font-semibold text-destructive hover:bg-accent-hover',
+        outline: 'border border-input px-3.5 py-2.5 font-medium text-navy hover:bg-muted',
+        inverse: 'border border-white/70 px-3.5 py-2.5 font-medium text-white hover:bg-white/10',
+        ghost: 'text-inherit hover:bg-muted',
+        link: 'text-destructive hover:underline',
       },
     },
   },

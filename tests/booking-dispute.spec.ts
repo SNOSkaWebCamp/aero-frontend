@@ -68,7 +68,9 @@ for (const openedBy of ['renter', 'owner'] as const) {
       await expect(modal).toBeHidden();
       await expect(trigger).toBeFocused();
       await trigger.press('Space');
-      await modal.getByRole('button', { name: 'Закрыть' }).press('Enter');
+      await page.keyboard.press('Tab');
+      await expect(modal.getByRole('button', { name: 'Отмена' })).toBeFocused();
+      await page.keyboard.press('Enter');
       await expect(trigger).toBeFocused();
       await trigger.press('Enter');
 

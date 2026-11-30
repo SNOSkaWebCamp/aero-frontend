@@ -11,12 +11,22 @@ import { paths } from '../../routes';
 import { EquipmentFeedback } from './EquipmentFeedback';
 
 const control = 'w-full min-h-11 rounded-control border border-input bg-background px-3 py-2.5 text-base aria-invalid:border-destructive md:text-sm';
-const backClass = 'border border-input px-3 text-navy no-underline sm:min-w-[112px]';
 
 function amount(raw: string) {
-  const value = raw.trim().replace(/^(\d{1,3})([ \u00a0\u202f]\d{3})+(?=[,.]|$)/, (part) => part.replace(/\s/g, ''))
+  return raw.trim().replace(/^(\d{1,3})([ \u00a0\u202f]\d{3})+(?=[,.]|$)/, (part) => part.replace(/\s/g, ''))
     .replace(',', '.').replace(/^0+(?=\d)/, '');
-  return /^\d{1,8}(\.\d{1,2})?$/.test(value) ? value : null;
+}
+
+function amountError(value: string, field: 'price' | 'deposit') {
+  const price = field === 'price';
+  if (!value) return 'Укажите цену за день.';
+  if (Number(value) < 0 || (price && Number(value) === 0)) {
+    return price ? 'Цена за день должна быть больше нуля.' : 'Залог не может быть отрицательным.';
+  }
+  if (Number(value) > 99_999_999.99) return price ? 'Цена должна быть меньше 100 млн ₽.' : 'Залог должен быть меньше 100 млн ₽.';
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(value)) {
+    return price ? 'Укажите цену в рублях. Например, 2 500 или 2 500,50.' : 'Укажите залог в рублях. Например, 500 или 500,50.';
+  }
 }
 
 function EquipmentForm({ categories, equipment }: { categories: Category[]; equipment?: Equipment }) {
@@ -44,10 +54,10 @@ function EquipmentForm({ categories, equipment }: { categories: Category[]; equi
   const deposit = amount(draft.deposit.trim() || '0');
   const category = categories.find((option) => String(option.id) === draft.category_id);
   const errors: Partial<Record<Field, string>> = {
-    title: draft.title.trim() ? undefined : 'Введите название.',
+    title: draft.title.trim() ? undefined : 'Укажите название оборудования.',
     category_id: category ? undefined : 'Выберите категорию.',
-    price_per_day: price !== null && Number(price) > 0 ? undefined : 'Введите цену больше 0 ₽, до 99 999 999,99 ₽ и не более двух знаков после запятой.',
-    deposit: deposit !== null ? undefined : 'Введите залог от 0 до 99 999 999,99 ₽, не более двух знаков после запятой.',
+    price_per_day: amountError(price, 'price'),
+    deposit: amountError(deposit, 'deposit'),
   };
   const dirty = Object.keys(draft).some((field) => draft[field as Field] !== initial[field as Field]);
   const blocked = failure === 'access' || failure === 'session' || (!equipment && failure === 'unknown');
@@ -71,7 +81,7 @@ function EquipmentForm({ categories, equipment }: { categories: Category[]; equi
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (writing.current || blocked || invalid || !category || price === null || deposit === null || (equipment && !dirty)) return;
+    if (writing.current || blocked || invalid || !category || (equipment && !dirty)) return;
     const input: EquipmentInput = {
       title: draft.title.trim(),
       description: draft.description.trim(),
@@ -116,7 +126,7 @@ function EquipmentForm({ categories, equipment }: { categories: Category[]; equi
           {fieldError('category_id')}
         </div>
         <div className="grid grid-cols-2 gap-3 sm:gap-6">
-          <div className="grid content-start gap-2">
+          <div className="grid min-w-0 content-start gap-2 wrap-anywhere">
             <label htmlFor="price_per_day">Цена за день</label>
             <div className="relative">
               <Input {...bind('price_per_day')} required inputMode="decimal" placeholder="2 500" className="pr-8" />
@@ -124,7 +134,7 @@ function EquipmentForm({ categories, equipment }: { categories: Category[]; equi
             </div>
             {fieldError('price_per_day')}
           </div>
-          <div className="grid content-start gap-2">
+          <div className="grid min-w-0 content-start gap-2 wrap-anywhere">
             <label htmlFor="deposit">Залог</label>
             <div className="relative">
               <Input {...bind('deposit')} inputMode="decimal" placeholder="0" className="pr-8" />
@@ -144,11 +154,11 @@ function EquipmentForm({ categories, equipment }: { categories: Category[]; equi
             equipment ? 'Не удалось подтвердить сохранение. Попробуйте ещё раз.' :
             'Не удалось подтвердить публикацию. Проверьте список объявлений перед повторным созданием.'}
         </p>
-        {failure === 'session' && <Button variant="ghost" onClick={() => { retrySession(); setFailure(undefined); }}>Проверить сессию</Button>}
+        {failure === 'session' && <Button variant="link" onClick={() => { retrySession(); setFailure(undefined); }}>Проверить сессию</Button>}
       </div>}
       <div className="mt-6 grid grid-cols-2 gap-3 sm:flex sm:justify-end">
-        {pending ? <Button disabled variant="ghost" className={backClass}>Отмена</Button> :
-          <Button asChild variant="ghost" className={backClass}>
+        {pending ? <Button disabled variant="outline" className="sm:min-w-28">Отмена</Button> :
+          <Button asChild variant="outline" className="sm:min-w-28">
             <Link to={paths.ownerEquipment}>{!equipment && <span className="sm:hidden">Назад</span>}
               <span className={equipment ? '' : 'hidden sm:inline'}>Отмена</span>
             </Link>

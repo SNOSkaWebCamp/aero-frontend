@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, matchPath, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../ui/Button';
+import { Popover } from '../ui/Popover';
 import brand from '../../assets/aero-brand.svg';
 import { useAuth } from '../../hooks/useAuth';
 import { paths } from '../../routes';
@@ -11,13 +12,23 @@ export function AppLayout() {
   const { session, sessionStatus, retrySession, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const main = useRef<HTMLElement>(null);
+  const previousPath = useRef(location.pathname);
   const [logoutError, setLogoutError] = useState(false);
+
+  useEffect(() => {
+    if (previousPath.current === location.pathname) return;
+    previousPath.current = location.pathname;
+    main.current?.focus({ preventScroll: true });
+  }, [location.pathname]);
+
   const authPage = Boolean(matchPath(paths.login, location.pathname) || matchPath(paths.register, location.pathname));
 
   async function handleLogout() {
     setLogoutError(false);
     try {
       await logout();
+      main.current?.focus({ preventScroll: true });
       navigate(paths.catalog, { replace: true });
     } catch {
       setLogoutError(true);
@@ -32,7 +43,7 @@ export function AppLayout() {
           <Link to={paths.catalog} className="inline-flex min-h-11 shrink-0 items-center" aria-label="AERO — каталог">
             <img src={brand} width="76" height="24" alt="" className="h-auto w-[76px]" />
           </Link>
-          <div className={`${sessionStatus === 'ready' && session ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-x-3 text-[13px] md:gap-x-7 md:text-sm [&>a]:min-h-11 [&>a]:items-center [&>a:hover]:underline [&>a[aria-current=page]]:underline`}>
+          <div className={`${sessionStatus === 'ready' && session ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-x-3 text-sm md:gap-x-7 md:text-[15px] [&>a]:min-h-11 [&>a]:items-center [&>a:hover]:text-white/85 [&>a[aria-current=page]]:font-bold`}>
             <NavLink to={paths.catalog} end className="hidden md:inline-flex">Каталог</NavLink>
             {sessionStatus === 'ready' && session?.role === 'renter' && (
               <NavLink to={paths.bookings} className="inline-flex">Мои заявки</NavLink>
@@ -46,21 +57,24 @@ export function AppLayout() {
           </div>
           {sessionStatus === 'ready' && session && (
             <>
-              <Button variant="ghost" popoverTarget="account-panel"
-                className="ml-auto min-h-10 min-w-[101px] border border-gray-300 px-3 font-medium text-white hover:bg-white/10 hover:no-underline">
+              <Button variant="inverse" popoverTarget="account-panel" className="ml-auto min-w-[101px] md:text-[15px]">
                 Аккаунт
               </Button>
-              <div id="account-panel" popover="auto" aria-label="Аккаунт" role="group"
-                className="fixed inset-auto top-18 right-4 m-0 w-56 rounded-control border border-border bg-background p-3 text-foreground shadow-lg supports-[position-area:bottom_span-left]:top-auto supports-[position-area:bottom_span-left]:right-auto [position-area:bottom_span-left]">
-                <p className="px-2 text-sm font-semibold wrap-anywhere">{session.name}</p>
-                <Button variant="ghost" className="mt-1 w-full justify-start px-2 text-destructive focus-visible:outline-ring" onClick={handleLogout}>Выйти</Button>
-              </div>
+              <Popover id="account-panel" aria-label="Аккаунт" role="group" className="min-w-32 max-w-[min(16rem,calc(100vw-2rem))]">
+                <p className="text-sm font-semibold wrap-anywhere text-navy">{session.name}</p>
+                <span className="mt-1.5 inline-block rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-navy">
+                  {session.role === 'owner' ? 'Владелец' : 'Арендатор'}
+                </span>
+                <div className="mt-3 border-t border-border pt-2">
+                  <Button variant="link" className="min-h-9 focus-visible:outline-ring!" onClick={handleLogout}>Выйти</Button>
+                </div>
+              </Popover>
             </>
           )}
           {sessionStatus === 'ready' && !session && !authPage && (
-            <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] md:gap-5 md:text-sm [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a:hover]:underline [&>a[aria-current=page]]:underline">
+            <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-sm md:gap-5 md:text-[15px] [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a:hover]:text-white/85 [&>a[aria-current=page]]:font-bold">
               <NavLink to={paths.login}>Войти</NavLink>
-              <Button asChild>
+              <Button asChild className="md:text-[15px]">
                 <NavLink to={paths.register}>Регистрация</NavLink>
               </Button>
             </div>
@@ -68,7 +82,7 @@ export function AppLayout() {
         </nav>
       </header>
       {logoutError && <p className="mx-auto my-3 max-w-sm wrap-anywhere px-4 text-sm text-destructive" role="alert">Не удалось завершить сессию.</p>}
-      <main id={mainContentId} className={`flex-1 px-4 pb-12 ${authPage ? 'bg-muted pt-7 md:bg-background md:pt-[76px]' : 'pt-8'}`} tabIndex={-1}>
+      <main ref={main} id={mainContentId} className={`flex-1 px-4 pb-12 ${authPage ? 'bg-muted pt-7 md:bg-background md:pt-[76px]' : 'pt-8'}`} tabIndex={-1}>
         {sessionStatus === 'unavailable' && (
           <div className="mx-auto grid max-w-sm justify-items-start gap-4">
             <p role="alert">Не удалось проверить сессию. Проверьте соединение и попробуйте ещё раз.</p>

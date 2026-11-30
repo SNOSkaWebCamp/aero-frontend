@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(`**/api${card}/busy-ranges`, (route) => route.fulfill({ json: busy }));
 });
 
-for (const width of [390, 1440]) {
+for (const width of [390, 905, 1440]) {
   test(`выбор дат и возврат после входа на ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1024 });
     await page.route('**/api/auth/login', (route) => route.fulfill({ json: { access_token: 'equipment-test' } }));
@@ -29,7 +29,11 @@ for (const width of [390, 1440]) {
     await expect(page.getByText(item.description!)).toBeVisible();
     await expect(page.getByText('Электроинструменты')).toBeVisible();
     await expect(page.getByText('Имя владельца не указано.')).toBeVisible();
-    await expect(booking).toHaveCSS('width', width === 390 ? '358px' : '384px');
+    await expect(booking).toHaveCSS('width', width === 1440 ? '384px' : '358px');
+    const article = (await page.getByRole('article').boundingBox())!;
+    const calendarPanel = (await booking.boundingBox())!;
+    if (width === 390) expect(calendarPanel.y).toBeGreaterThanOrEqual(article.y + article.height);
+    else expect(calendarPanel.x).toBeGreaterThanOrEqual(article.x + article.width);
     const info = await page.locator('article').boundingBox();
     const panel = await booking.boundingBox();
     expect(info && panel && (width === 390 ? panel.y > info.y + info.height : panel.x > info.x + info.width)).toBe(true);
@@ -50,6 +54,7 @@ for (const width of [390, 1440]) {
     await calendar.getByRole('button', { name: 'Следующий месяц' }).focus();
     await page.keyboard.press('Tab');
     await expect(date(27)).toBeFocused();
+    await expect(date(27)).toHaveCSS('transition-property', 'color, background-color, border-color');
     const focusColor = await page.getByRole('link', { name: 'Регистрация' }).evaluate((link) => getComputedStyle(link).backgroundColor);
     await expect(date(27)).toHaveCSS('outline-color', focusColor);
     await page.keyboard.press('Enter');
@@ -89,6 +94,7 @@ for (const width of [390, 1440]) {
     await page.getByLabel('Пароль', { exact: true }).fill('test-password');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
     await expect(page).toHaveURL(next);
+    await expect(booking).toBeFocused();
     await expect(booking.getByText('5 000 ₽')).toBeInViewport();
     await expect(booking.getByRole('link', { name: 'Войти для бронирования' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Мои заявки' })).toBeVisible();

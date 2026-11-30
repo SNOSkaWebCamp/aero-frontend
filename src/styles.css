@@ -12,6 +12,10 @@
   --primary-foreground: #fff;
   --primary-hover: #b80035;
   --destructive: #a60030;
+  --accent: #ffe0ec;
+  --accent-hover: #ffcddd;
+  --accent-border: #f2a0ba;
+  --hero: #ffe9f2;
   --muted: #f4f2ff;
   --muted-foreground: #6b7280;
   --border: #e5e5e5;
@@ -29,6 +33,10 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
   --color-destructive: var(--destructive);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-border: var(--accent-border);
+  --color-hero: var(--hero);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);

@@ -23,24 +23,29 @@ async function authorize(page: Page, role = 'owner') {
   }));
 }
 
-for (const width of [390, 1440]) {
+for (const { width, categoryId } of [
+  { width: 390, categoryId: 2 },
+  { width: 1440, categoryId: '73e4290f-0b87-4d88-9720-9a8905bb5baf' },
+]) {
   test('публикация, скрытие, редактирование и возврат в каталог на ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await authorize(page);
+    const category = { ...categories[0], id: categoryId };
+    const listingInput = { ...input, category_id: categoryId };
     let listing: Equipment | undefined;
     let writes = 0;
     let release!: () => void;
     const pending = new Promise<void>((resolve) => { release = resolve; });
 
-    await page.route('**/api/categories', (route) => route.fulfill({ json: categories }));
+    await page.route('**/api/categories', (route) => route.fulfill({ json: [category] }));
     await page.route('**/api' + ownerPath, async (route) => {
       expect(route.request().headers().authorization).toBe('Bearer equipment-token');
       if (route.request().method() === 'GET') return route.fulfill({ json: listing ? [listing] : [] });
       expect(route.request().method()).toBe('POST');
-      expect(route.request().postDataJSON()).toEqual(input);
+      expect(route.request().postDataJSON()).toEqual(listingInput);
       writes++;
       await pending;
-      listing = equipment;
+      listing = { ...equipment, category_id: categoryId };
       await route.fulfill({ status: 201, json: listing });
     });
     await page.route('**/api' + ownerPath + '/' + equipment.id, (route) => {
@@ -49,7 +54,7 @@ for (const width of [390, 1440]) {
       expect(route.request().method()).toBe('PATCH');
       const body = route.request().postDataJSON();
       expect(body).toEqual(writes === 1 ? { is_active: false } :
-        writes === 2 ? { ...input, price_per_day: '2800', deposit: '5000' } : { is_active: true });
+        writes === 2 ? { ...listingInput, price_per_day: '2800', deposit: '5000' } : { is_active: true });
       writes++;
       listing = { ...listing!, ...body };
       return route.fulfill({ status: 204 });
@@ -80,7 +85,7 @@ for (const width of [390, 1440]) {
     await checkActions();
     await page.getByLabel('Название').fill(input.title);
     await page.getByLabel('Описание').fill(input.description!);
-    await page.getByLabel('Категория').selectOption('2');
+    await page.getByLabel('Категория').selectOption(String(categoryId));
     const price = page.getByLabel('Цена за день');
     const deposit = page.getByLabel('Залог');
     for (const invalid of ['0', '-1', '1.001', '100000000', '1e3']) {
@@ -108,7 +113,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByText('Объявление опубликовано.')).toBeVisible();
     await expect(page.getByText(categories[0].name)).toBeVisible();
     await page.goto('/');
-    await expect(page.getByRole('link', { name: input.title })).toBeVisible();
+    await expect(page.getByRole('link', { name: input.title, exact: true })).toBeVisible();
     await page.goto(ownerPath);
     await page.getByRole('button', { name: 'Скрыть', exact: true }).click();
     await expect(page.getByText('Скрыто', { exact: true })).toBeVisible();
@@ -136,8 +141,13 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Показать в каталоге' }).click();
     await expect(page.getByText('Опубликовано', { exact: true })).toBeVisible();
     await page.goto('/');
-    await expect(page.getByRole('link', { name: input.title })).toBeVisible();
+    await expect(page.getByRole('link', { name: input.title, exact: true })).toBeVisible();
     await expect(page.getByText(/2\s800/)).toBeVisible();
+    const filtered = page.waitForRequest((request) =>
+      new URL(request.url()).searchParams.get('category_id') === String(categoryId));
+    await page.goto('/?category_id=' + categoryId);
+    await filtered;
+    await expect(page.getByRole('link', { name: input.title, exact: true })).toBeVisible();
     expect(writes).toBe(4);
   });
 }

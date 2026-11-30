@@ -1,6 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
-import { PlaceholderPage } from './components/layout/PlaceholderPage';
+import { RouteMessage } from './components/layout/RouteMessage';
 import { GuestRoute, RequireAccess } from './components/layout/RouteAccess';
 import { Catalog } from './pages/Catalog';
 import { BookingDetailPage } from './pages/BookingDetail/BookingDetail';
@@ -40,7 +40,7 @@ export const router = createBrowserRouter([
       },
       {
         path: '*',
-        element: <PlaceholderPage title="Страница не найдена" description="Проверьте адрес или вернитесь в каталог." />,
+        element: <RouteMessage title="Страница не найдена" description="Проверьте адрес или вернитесь в каталог." />,
       },
     ],
   },

@@ -45,7 +45,7 @@ export function Catalog() {
   query.set('size', String(pageSize));
   const { list, categories } = useCatalog(query.toString());
   const names = new Map(categories.status === 'ready' ? categories.data.map(({ id, name }) => [id, name]) : []);
-  const items = list.status === 'ready' ? list.data.items.filter((item) => item.is_active) : [];
+  const items = list.status === 'ready' ? list.data.items : [];
   const pageCount = list.status === 'ready' ? Math.ceil(list.data.total / list.data.size) : 0;
   const currentPage = list.status === 'ready' ? list.data.page : page;
   const firstPageButton = Math.max(1, Math.min(currentPage - 1, pageCount - 2));
@@ -54,7 +54,7 @@ export function Catalog() {
   const bookingDates = filters.from ? `?${new URLSearchParams({ from: filters.from, to: filters.to })}` : '';
 
   function changeSearch(value: string) {
-    setParams(catalogParams(value, filters, 1), { replace: true, preventScrollReset: true });
+    setParams(catalogParams(value, filters, 1), { replace: true, preventScrollReset: true, flushSync: true });
   }
 
   function applyFilters(nextFilters: CatalogFilters) {
@@ -72,7 +72,7 @@ export function Catalog() {
 
   return (
     <div className="mx-auto max-w-[1200px] pt-2">
-      <section className="relative isolate mb-8 grid gap-4 before:absolute before:inset-x-[-16px] before:inset-y-[-16px] before:-z-10 before:rounded-2xl before:bg-[#ffe9f2] md:mb-7 md:gap-2 md:max-xl:pr-36 xl:before:inset-x-[-24px]">
+      <section className="relative isolate mb-8 grid gap-4 before:absolute before:inset-x-[-16px] before:inset-y-[-16px] before:-z-10 before:rounded-2xl before:bg-hero md:mb-7 md:gap-2 md:pr-[clamp(9rem,22vw,17.5rem)] xl:before:inset-x-[-24px]">
         <div>
           <h1 className="text-[26px] leading-tight font-bold text-navy md:text-[32px]">Аренда оборудования</h1>
           <p className="mt-1 text-sm leading-5 text-navy md:text-base">Найдите технику для своих задач</p>
@@ -84,12 +84,12 @@ export function Catalog() {
             className="min-h-12 pl-12" value={search} onChange={(event) => changeSearch(event.target.value)}
           />
         </div>
-        <img src={airfryer} width="117" height="93" alt="" className="pointer-events-none absolute top-1/2 right-3 hidden h-auto w-[117px] -translate-y-1/2 opacity-35 md:max-xl:block" />
+        <img src={airfryer} width="117" height="93" alt="" className="pointer-events-none absolute top-1/2 right-3 hidden h-auto w-[117px] -translate-y-1/2 opacity-35 md:block xl:right-14 xl:w-[142px]" />
       </section>
 
       <Button
-        variant="ghost"
-        className="mb-5 border border-border bg-background px-4 font-semibold text-navy lg:hidden"
+        variant="outline"
+        className="mb-5 bg-background lg:hidden"
         aria-haspopup="dialog"
         onClick={() => { setFiltersOpen(true); dialog.current?.showModal(); }}
       >
@@ -117,7 +117,7 @@ export function Catalog() {
           <FilterPanel key={filterKey} applied={filters} categories={categories} onApply={applyFilters} onReset={() => applyFilters(emptyFilters)} />
         </aside>
 
-        <section aria-labelledby="catalog-results">
+        <section className="min-w-0" aria-labelledby="catalog-results" aria-busy={list.status === 'loading'}>
           <h2 id="catalog-results" tabIndex={-1} ref={resultsHeading} className="sr-only">Результаты поиска</h2>
           <p className="mb-4 text-sm text-muted-foreground" role="status">
             {list.status === 'loading' && 'Загружаем оборудование…'}
@@ -157,9 +157,9 @@ export function Catalog() {
                 <Button onClick={() => changePage(1)}>На первую страницу</Button>
               ) : (
                 <div className="flex flex-wrap gap-x-4">
-                  {search && <Button variant="ghost" className="text-destructive" onClick={() => changeSearch('')}>Очистить поиск</Button>}
+                  {search && <Button variant="link" onClick={() => changeSearch('')}>Очистить поиск</Button>}
                   {activeFilterCount > 0 && (
-                    <Button variant="ghost" className="text-destructive" onClick={() => applyFilters(emptyFilters)}>Сбросить фильтры</Button>
+                    <Button variant="link" onClick={() => applyFilters(emptyFilters)}>Сбросить фильтры</Button>
                   )}
                 </div>
               )}
@@ -167,44 +167,49 @@ export function Catalog() {
           )}
           {items.length > 0 && (
             <ul className={resultsGrid}>
-              {items.map((item) => (
-                <li key={item.id} className={`${cardFrame} wrap-anywhere`}>
-                  <div className="grow">
-                    <h3 className="font-semibold text-navy">{item.title}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">{names.get(item.category_id) ?? `Категория №${item.category_id}`}</p>
-                  </div>
-                  <div>
-                    <p className="font-semibold">{currency.format(Number(item.price_per_day))} / день</p>
-                    <p className="mt-1 text-sm text-muted-foreground">Залог {currency.format(Number(item.deposit))}</p>
-                  </div>
-                  <Button asChild className="bg-[#ffe0ec] text-navy no-underline hover:bg-[#ffd4e5]">
-                    <Link
-                      aria-label={`Подробнее: ${item.title}`}
-                      to={generatePath(paths.equipment, { id: item.id }) + bookingDates}
-                    >
-                      Подробнее
-                    </Link>
-                  </Button>
-                </li>
-              ))}
+              {items.map((item) => {
+                const href = generatePath(paths.equipment, { id: item.id }) + bookingDates;
+                return (
+                  <li key={item.id} className={`${cardFrame} wrap-anywhere`}>
+                    <div className="grow">
+                      <Link to={href} className="block rounded-sm text-navy no-underline hover:underline">
+                        <h3 className="font-semibold">{item.title}</h3>
+                      </Link>
+                      <p className="mt-1 text-sm text-muted-foreground">{names.get(item.category_id) ?? `Категория №${item.category_id}`}</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold">{currency.format(Number(item.price_per_day))} / день</p>
+                      <p className="mt-1 text-sm text-muted-foreground">Залог {currency.format(Number(item.deposit))}</p>
+                    </div>
+                    <Button asChild variant="secondary" className="text-navy">
+                      <Link
+                        aria-label={`Подробнее: ${item.title}`}
+                        to={href}
+                      >
+                        Подробнее
+                      </Link>
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           )}
           {items.length > 0 && pageCount > 1 && (
             <nav aria-label="Страницы каталога" className="mt-5 flex flex-wrap justify-center gap-2">
               <Button
-                variant="ghost" className="min-w-11 border border-border disabled:cursor-default"
+                variant="outline" className="size-11 p-0"
                 aria-label="Предыдущая страница" disabled={currentPage <= 1} onClick={() => changePage(currentPage - 1)}
               >‹</Button>
               {Array.from({ length: Math.min(3, pageCount) }, (_, index) => firstPageButton + index).map((number) => (
                 <Button
-                  key={number} variant="ghost" aria-label={`Страница ${number}`}
+                  key={number} variant="outline" aria-label={`Страница ${number}`}
                   aria-current={currentPage === number ? 'page' : undefined}
-                  className="min-w-11 border border-border aria-[current=page]:border-navy aria-[current=page]:bg-navy aria-[current=page]:text-white"
+                  className="size-11 p-0 aria-[current=page]:border-navy aria-[current=page]:bg-navy aria-[current=page]:text-white"
                   onClick={() => { if (number !== currentPage) changePage(number); }}
                 >{number}</Button>
               ))}
               <Button
-                variant="ghost" className="min-w-11 border border-border disabled:cursor-default"
+                variant="outline" className="size-11 p-0"
                 aria-label="Следующая страница" disabled={currentPage >= pageCount} onClick={() => changePage(currentPage + 1)}
               >›</Button>
             </nav>

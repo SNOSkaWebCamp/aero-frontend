@@ -102,7 +102,7 @@ test.describe('каталог на 1440 px', () => {
     await expect(page.getByText('Найдено 13 объявлений')).toBeVisible();
     await expect(page.getByText('Залог 10 000 ₽')).toBeVisible();
     await expect(page.getByRole('link', { name: /^Подробнее/ })).toHaveCount(6);
-    await expect(page.getByRole('searchbox')).toHaveCSS('width', '1200px');
+    await expect(page.getByRole('searchbox')).toHaveCSS('width', '920px');
     const filters = page.getByRole('complementary', { name: 'Фильтры каталога' });
     await expect(filters).toHaveCSS('width', '240px');
     await page.getByRole('button', { name: 'Следующая страница' }).click();
@@ -116,7 +116,7 @@ test.describe('каталог на 1440 px', () => {
     await filters.getByLabel('Цена до, ₽').fill('2500');
     await filters.getByLabel('Дата начала').fill(mockBusyRange.start_date);
     await filters.getByRole('button', { name: 'Применить' }).click();
-    await expect(filters.getByText('Укажите обе даты.')).toBeVisible();
+    await expect(filters.getByText('Выберите дату начала и дату окончания аренды.')).toBeVisible();
     await expect(page).toHaveURL(/page=2/);
 
     await filters.getByLabel('Дата окончания').fill(mockBusyRange.start_date);
@@ -239,7 +239,7 @@ test.describe('каталог на 390 px', () => {
     await dialog.getByLabel('Цена от, ₽').fill('2000');
     await dialog.getByLabel('Цена до, ₽').fill('1500');
     await dialog.getByRole('button', { name: 'Применить' }).click();
-    await expect(dialog.getByRole('alert')).toHaveText('Минимальная цена должна быть не выше максимальной.');
+    await expect(dialog.getByRole('alert')).toHaveText('Цена «от» не может быть выше цены «до».');
     await dialog.getByLabel('Цена от, ₽').fill('');
     await dialog.getByRole('button', { name: 'Применить' }).click();
     await expect(dialog).toBeHidden();
@@ -257,3 +257,85 @@ test.describe('каталог на 390 px', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
 });
+
+test('Tab и Enter открывают фильтры, карточку и возвращают фокус в содержание', async ({ page }) => {
+  await page.setViewportSize({ width: 479, height: 660 });
+  await page.goto('/');
+  await expect(page.getByText('Найдено 13 объявлений')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'К содержимому' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await page.keyboard.type('Makita');
+  await expect(page.getByText('Найдено 1 объявление')).toBeVisible();
+  await page.keyboard.press('Tab');
+  const filters = page.getByRole('button', { name: 'Фильтры' });
+  await expect(filters).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Закрыть фильтры' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('checkbox', { name: 'Электроинструменты' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(filters).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: mockEquipment[3].title, exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect(page.getByRole('heading', { name: mockEquipment[3].title })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: /Назад в каталог/ })).toBeFocused();
+});
+
+for (const width of [390, 1120]) {
+  test(`цена и календарь в фильтрах на ${width} px`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2027, 2, 27, 12));
+    const height = width === 390 ? 650 : 780;
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    if (width === 390) await page.getByRole('button', { name: 'Фильтры' }).press('Enter');
+    const filters = width === 390 ? page.getByRole('dialog', { name: 'Фильтры', exact: true }) :
+      page.getByRole('complementary', { name: 'Фильтры каталога' });
+
+    const price = filters.getByLabel('Цена от, ₽');
+    await price.fill('500');
+    await price.press('ArrowUp');
+    await expect(price).toHaveValue('501');
+    await price.press('ArrowDown');
+    await expect(price).toHaveValue('500');
+    await price.fill('500.50');
+    await price.press('ArrowUp');
+    await expect(price).toHaveValue(/^501\.50?$/);
+    await price.press('ArrowDown');
+    await expect(price).toHaveValue(/^500\.50?$/);
+    await price.fill('500');
+
+    const start = filters.getByRole('button', { name: 'Выбрать дату начала' });
+    await start.press('Enter');
+    const calendar = filters.getByRole('dialog', { name: 'Выбрать дату начала' });
+    await expect(calendar).toBeVisible();
+    const bounds = (await calendar.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
+    await page.keyboard.press('Tab');
+    await expect(calendar.getByRole('button', { name: 'Следующий месяц' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(calendar.getByRole('button', { name: /^27 марта 2027/ })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(calendar).toBeHidden();
+    await expect(start).toBeFocused();
+    await expect(filters.getByLabel('Дата начала', { exact: true })).toHaveValue('2027-03-28');
+
+    await filters.getByRole('button', { name: 'Выбрать дату окончания' }).press('Enter');
+    const end = filters.getByRole('dialog', { name: 'Выбрать дату окончания' });
+    await expect(end.getByRole('button', { name: /^27 марта 2027/ })).toHaveAttribute('aria-disabled', 'true');
+    await end.getByRole('button', { name: /^29 марта 2027/ }).press('Enter');
+    await expect(filters.getByLabel('Дата окончания', { exact: true })).toHaveValue('2027-03-29');
+    await filters.getByRole('button', { name: 'Применить' }).press('Enter');
+    await expect(page).toHaveURL(/min_price=500&start_date=2027-03-28&end_date=2027-03-29/);
+  });
+}

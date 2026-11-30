@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import type { BookingSummary } from '../../api/types';
 import { Button } from '../../components/ui/Button';
 import { bookingEquipment, bookingPeriod } from './bookingPresentation';
-import { decisionMessages, type useBookingDecision } from './OwnerDecision';
+import type { useBookingDecision } from './OwnerDecision';
 
 export function DisputeDialog({ booking, decision }: {
   booking: BookingSummary;
@@ -26,16 +26,16 @@ export function DisputeDialog({ booking, decision }: {
       return;
     }
     const outcome = await decision.decide(booking.id, { to_status: 'dispute', comment: trimmed });
-    if (outcome === 'ok') {
+    if (outcome && outcome !== 'error') {
       dialog.current?.close();
-    } else if (outcome) {
-      setError(outcome === 'error' ? 'Не удалось открыть спор. Повторите отправку.' : decisionMessages[outcome]);
+    } else if (outcome === 'error') {
+      setError('Не удалось открыть спор. Повторите отправку.');
     }
   }
 
   return (
     <>
-      <Button variant="ghost" className="w-full border border-border px-3.5 text-destructive hover:bg-muted hover:no-underline md:w-auto"
+      <Button variant="outline" className="w-full text-destructive md:w-auto"
         aria-haspopup="dialog" disabled={pending} onClick={() => {
           dialog.current?.showModal();
           field.current?.focus();
@@ -43,16 +43,10 @@ export function DisputeDialog({ booking, decision }: {
         Открыть спор
       </Button>
       <dialog ref={dialog} aria-labelledby="dispute-title" aria-describedby="dispute-description"
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[480px] overflow-auto rounded-2xl border border-border bg-background p-4 text-foreground shadow-xl backdrop:bg-navy/40 md:p-6"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[528px] overflow-auto rounded-2xl border border-border bg-background p-4 text-foreground shadow-xl backdrop:bg-navy/40 md:p-6"
         onCancel={(event) => { if (pending) event.preventDefault(); }}>
         <form noValidate onSubmit={submit} aria-busy={pending}>
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="dispute-title" className="text-xl font-semibold text-navy">Открыть спор</h2>
-            <Button variant="ghost" className="w-11 text-xl" aria-label="Закрыть" disabled={pending}
-              onClick={() => dialog.current?.close()}>
-              ×
-            </Button>
-          </div>
+          <h2 id="dispute-title" className="mb-2 text-2xl font-semibold text-navy">Открыть спор</h2>
           <p className="text-sm wrap-anywhere text-muted-foreground">{bookingEquipment(booking)} · {bookingPeriod(booking)}</p>
           <p id="dispute-description" className="mt-3 text-sm">Опишите, что произошло во время аренды.</p>
           <label className="mt-4 block text-sm font-semibold" htmlFor="dispute-comment">Комментарий <span aria-hidden="true">*</span></label>
@@ -68,9 +62,12 @@ export function DisputeDialog({ booking, decision }: {
             {invalid ? 'Введите комментарий, чтобы открыть спор.' : 'Обязательное поле'}
           </p>
           {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
-          <Button type="submit" className="mt-4 w-full" disabled={pending}>
-            {pending ? 'Открываем спор…' : 'Открыть спор'}
-          </Button>
+          <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+            <Button variant="outline" disabled={pending} onClick={() => dialog.current?.close()}>Отмена</Button>
+            <Button type="submit" disabled={pending} aria-busy={pending}>
+              {pending ? 'Открываем спор…' : 'Открыть спор'}
+            </Button>
+          </div>
         </form>
       </dialog>
     </>
