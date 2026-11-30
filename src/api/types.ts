@@ -58,6 +58,8 @@ export interface Equipment {
   created_at: string;
 }
 
+export type EquipmentInput = Pick<Equipment, 'category_id' | 'title' | 'description' | 'price_per_day' | 'deposit'>;
+
 export interface EquipmentPage {
   items: Equipment[];
   total: number;

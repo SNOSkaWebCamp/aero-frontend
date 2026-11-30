@@ -1,6 +1,6 @@
 import { dateTime, rentalDays } from '../dates';
 import { isBookingStatus, type BookingDetail, type BookingHistoryEntry, type BookingReadResult, type BookingSummary } from './types';
-import { AuthError, type AuthClient, type AuthField, type BookingCreate, type BookingReceipt, type BookingResult, type BusyDateRange, type Category, type Credentials, type Equipment, type EquipmentPage, type Session } from './types';
+import { AuthError, type AuthClient, type AuthField, type BookingCreate, type BookingReceipt, type BookingResult, type BusyDateRange, type Category, type Credentials, type Equipment, type EquipmentPage, type EquipmentInput, type Session } from './types';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 const tokenKey = 'aero.accessToken';
@@ -165,7 +165,7 @@ function isBookingDetail(value: unknown): value is BookingDetail {
     Array.isArray(value.status_history) && value.status_history.every(isHistoryEntry) && isBookingSummary(value);
 }
 
-async function readBooking<T>(
+async function readAuthorized<T>(
   path: string, signal: AbortSignal, validate: (body: unknown) => body is T,
 ): Promise<BookingReadResult<T>> {
   const token = sessionStorage.getItem(tokenKey);
@@ -174,9 +174,9 @@ async function readBooking<T>(
   if (response.status === 401) return { status: 'unauthorized' };
   if (response.status === 403) return { status: 'forbidden' };
   if (response.status === 404) return { status: 'not_found' };
-  if (!response.ok) throw new Error(`Booking HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const body = await readJson(response);
-  if (!validate(body)) throw new Error('Invalid booking response');
+  if (!validate(body)) throw new Error('Invalid API response');
   return { status: 'ok', data: body };
 }
 
@@ -185,17 +185,17 @@ export const bookingClient = {
   list(status: string, signal: AbortSignal) {
     const filter = isBookingStatus(status) ? status : null;
     const query = filter ? `?${new URLSearchParams({ status: filter })}` : '';
-    return readBooking(`/bookings${query}`, signal, (body): body is BookingSummary[] =>
+    return readAuthorized(`/bookings${query}`, signal, (body): body is BookingSummary[] =>
       Array.isArray(body) && body.every((item) => isBookingSummary(item) && (!filter || item.status === filter)),
     );
   },
   detail(id: string, signal: AbortSignal) {
-    return readBooking(`/bookings/${encodeURIComponent(id)}`, signal, (body): body is BookingDetail =>
+    return readAuthorized(`/bookings/${encodeURIComponent(id)}`, signal, (body): body is BookingDetail =>
       isBookingDetail(body) && body.id === id,
     );
   },
   incomingRequests(_key: string, signal: AbortSignal) {
-    return readBooking('/owner/requests', signal, (body): body is BookingSummary[] =>
+    return readAuthorized('/owner/requests', signal, (body): body is BookingSummary[] =>
       Array.isArray(body) && body.every(isBookingSummary),
     );
   },
@@ -282,5 +282,38 @@ export const catalogClient = {
     const body = await getCatalogJson('/categories', signal);
     if (!Array.isArray(body) || !body.every(isCategory)) throw new Error('Invalid categories');
     return body;
+  },
+};
+
+const ownerEquipmentPath = '/owner/equipment';
+const equipmentPath = (id: string) => ownerEquipmentPath + '/' + encodeURIComponent(id);
+
+export class EquipmentWriteError extends Error {
+  constructor(readonly status: number) {
+    super('Equipment HTTP ' + status);
+  }
+}
+
+// shortcut: confirm owner routes, list envelope and error codes when the equipment router is published.
+export const ownerEquipmentClient = {
+  list(ownerId: string, signal: AbortSignal) {
+    return readAuthorized(ownerEquipmentPath, signal, (body): body is Equipment[] =>
+      Array.isArray(body) && body.every((item) => isEquipment(item) && item.owner_id === ownerId),
+    );
+  },
+  detail(id: string, signal: AbortSignal) {
+    return readAuthorized(equipmentPath(id), signal, (body): body is Equipment =>
+      isEquipment(body) && body.id === id,
+    );
+  },
+  async save(id: string | null, input: EquipmentInput | { is_active: boolean }) {
+    const token = sessionStorage.getItem(tokenKey);
+    if (!token) throw new EquipmentWriteError(401);
+    const response = await request(id === null ? ownerEquipmentPath : equipmentPath(id), {
+      method: id === null ? 'POST' : 'PATCH',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    if (!response.ok) throw new EquipmentWriteError(response.status);
   },
 };

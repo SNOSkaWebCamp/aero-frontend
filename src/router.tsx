@@ -8,6 +8,7 @@ import { OwnerRequests } from './pages/Dashboard/OwnerRequests';
 import { RenterBookings } from './pages/Dashboard/RenterBookings';
 import { EquipmentDetail } from './pages/EquipmentDetail';
 import { Login } from './pages/Login';
+import { EquipmentEditor } from './pages/MyEquipment/EquipmentEditor';
 import { MyEquipment } from './pages/MyEquipment';
 import { Register } from './pages/Register';
 import { paths } from './routes';
@@ -33,8 +34,8 @@ export const router = createBrowserRouter([
           { path: paths.booking, element: <BookingDetailPage /> },
           { path: paths.ownerRequests, element: <OwnerRequests /> },
           { path: paths.ownerEquipment, element: <MyEquipment /> },
-          { path: paths.newEquipment, element: <MyEquipment action="create" /> },
-          { path: paths.editEquipment, element: <MyEquipment action="edit" /> },
+          { path: paths.newEquipment, element: <EquipmentEditor /> },
+          { path: paths.editEquipment, element: <EquipmentEditor /> },
         ],
       },
       {
