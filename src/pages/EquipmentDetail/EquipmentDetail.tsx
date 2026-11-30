@@ -1,2 +1,26 @@
-// Страница детального просмотра оборудования
-export const EquipmentDetail = () => { return <div>EquipmentDetail</div>; };
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { PlaceholderPage } from '../../components/layout/PlaceholderPage';
+import { useAuth } from '../../hooks/useAuth';
+import { authLink, paths } from '../../routes';
+
+export function EquipmentDetail() {
+  const { session, checkingSession } = useAuth();
+  const { pathname, search } = useLocation();
+  const [params] = useSearchParams();
+  const from = params.get('from');
+  const to = params.get('to');
+
+  return (
+    <PlaceholderPage title="Карточка оборудования" description="Карточка подготовлена для подключения каталога и календаря.">
+      <section id="booking" aria-labelledby="booking-title">
+        <h2 id="booking-title">Бронирование</h2>
+        {from && to && <p>Выбранные даты: {from} — {to}</p>}
+        {checkingSession ? (
+          <p role="status">Проверяем сессию…</p>
+        ) : session ? null : (
+          <Link to={authLink(paths.login, pathname + search + '#booking')}>Войти для бронирования</Link>
+        )}
+      </section>
+    </PlaceholderPage>
+  );
+}
