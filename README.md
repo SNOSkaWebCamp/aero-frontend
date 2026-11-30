@@ -28,7 +28,7 @@ pnpm exec playwright install chromium --only-shell
 pnpm test:auth
 ```
 
-Для проверки каталога и карточки Playwright открывает production-сборку и подменяет ответы API в браузере.
+Для проверки каталога, карточки и отправки заявки Playwright открывает production-сборку и подменяет ответы API в браузере. Сценарии отправки находятся в `tests/booking.spec.ts`.
 
 ```sh
 pnpm build
@@ -42,6 +42,8 @@ pnpm exec playwright test --config playwright.catalog.config.ts
 Каталог использует временные `GET /equipment` и `GET /categories`. Поиск, фильтры и пагинацию обрабатывает запрос списка. Параметры и пути предстоит сверить при публикации публичного API каталога.
 
 Карточка использует временные `GET /equipment/{id}` (объект `EquipmentRead`, `404` для отсутствующего объявления) и `GET /equipment/{id}/busy-ranges` (массив `BusyDateRange` с включительными границами). Браузер сравнивает даты с локальным «сегодня».
+
+Отправка использует временный `POST /bookings` с Bearer-токеном и телом `BookingCreate`. Подтверждение читает `days`, `total_price` и `deposit_amount` из ответа `BookingRead`. Пока серверный роутер отсутствует, ответы создания подменяются в Playwright. При потере ответа повтор для этого объявления блокируется в текущей вкладке, включая её обновление.
 
 При размещении сборки настройте переадресацию маршрутов React на `index.html` и прокси `/api` на backend. Если используется отдельный origin для API, укажите `VITE_API_BASE_URL` при сборке и разрешите origin frontend в CORS на backend.
 

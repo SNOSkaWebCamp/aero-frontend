@@ -69,3 +69,19 @@ export interface BusyDateRange {
   start_date: string;
   end_date: string;
 }
+
+export interface BookingCreate extends BusyDateRange {
+  equipment_id: string;
+}
+
+export interface BookingReceipt extends BookingCreate {
+  id: string;
+  renter_id: string;
+  days: number;
+  total_price: string;
+  deposit_amount: string;
+}
+
+export type BookingResult =
+  | { status: 'created'; booking: BookingReceipt }
+  | { status: 'busy' | 'period' | 'own' | 'forbidden' | 'unauthorized' };

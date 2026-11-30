@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { catalogClient } from '../../api/client';
-import type { BusyDateRange, Equipment } from '../../api/types';
+import { bookingClient, catalogClient } from '../../api/client';
+import type { BookingReceipt, BookingResult, BusyDateRange, Equipment } from '../../api/types';
 import { BookingCalendar, overlaps } from '../../components/BookingCalendar';
 import { Button } from '../../components/ui/Button';
 import { dateTime, localToday, maxRentalDays, rentalDays } from '../../dates';
@@ -11,6 +11,43 @@ import { authLink, paths } from '../../routes';
 
 const currency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0 });
 const plural = new Intl.PluralRules('ru-RU');
+const periodFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function duration(days: number) {
+  const form = plural.select(days);
+  return `${days} ${form === 'one' ? 'день' : form === 'few' ? 'дня' : 'дней'}`;
+}
+
+function BookingConfirmation({ title, booking }: { title: string; booking: BookingReceipt }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
+
+  return (
+    <section aria-labelledby="confirmation-title" className="mx-auto mt-6 max-w-lg md:mt-12">
+      <div className="text-center">
+        <h1 ref={heading} tabIndex={-1} id="confirmation-title" className="text-[26px] font-bold text-navy md:text-[32px]">Заявка отправлена</h1>
+        <p className="mt-2">На ответ владельца отводится до 24 часов.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Даты зарезервированы на время рассмотрения заявки.</p>
+      </div>
+      <div className="mt-6 rounded-control border border-border p-4 sm:p-6">
+        <h2 className="text-xl font-semibold wrap-anywhere text-navy">{title}</h2>
+        <dl className="mt-4 grid gap-3">
+          <div className="flex flex-wrap justify-between gap-x-4">
+            <dt>Даты аренды</dt>
+            <dd>{periodFormat.formatRange(dateTime(booking.start_date), dateTime(booking.end_date))} · {duration(booking.days)}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-x-4 border-t border-border pt-3">
+            <dt>Стоимость аренды</dt><dd className="font-semibold">{currency.format(Number(booking.total_price))}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-x-4">
+            <dt>Залог</dt><dd>{currency.format(Number(booking.deposit_amount))}</dd>
+          </div>
+        </dl>
+      </div>
+      <Button asChild className="mt-6 w-full"><Link to={paths.bookings}>Мои заявки</Link></Button>
+    </section>
+  );
+}
 
 function dateError(from: string, to: string, busy: BusyDateRange[]) {
   if (!from && !to) return '';
@@ -22,8 +59,20 @@ function dateError(from: string, to: string, busy: BusyDateRange[]) {
   return '';
 }
 
-function BookingDates({ item, busy }: { item: Equipment; busy: BusyDateRange[] }) {
-  const { session, sessionStatus } = useAuth();
+const bookingErrors = {
+  busy: 'Эти даты уже заняты. Выберите другой период.',
+  period: 'Сервер отклонил период аренды. Проверьте даты и выберите другой период.',
+  own: 'Своё оборудование нельзя забронировать.',
+  forbidden: 'Для этого аккаунта бронирование недоступно.',
+  unauthorized: 'Сессия истекла. Проверьте вход, чтобы продолжить.',
+};
+
+function BookingDates({ item, busy, onCreated }: {
+  item: Equipment;
+  busy: BusyDateRange[];
+  onCreated: (booking: BookingReceipt) => void;
+}) {
+  const { session, sessionStatus, retrySession } = useAuth();
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
   const params = new URLSearchParams(search);
@@ -32,7 +81,36 @@ function BookingDates({ item, busy }: { item: Equipment; busy: BusyDateRange[] }
   const invalid = dateError(from, to, busy);
   const [rejected, setRejected] = useState('');
   const days = from && to && !invalid ? rentalDays(from, to) : 0;
-  const dayWord = plural.select(days) === 'one' ? 'день' : plural.select(days) === 'few' ? 'дня' : 'дней';
+  const own = session?.id === item.owner_id;
+  const canBook = sessionStatus === 'ready' && session?.role === 'renter' && !own;
+  const attemptKey = `aero.booking.pending:${session?.id}:${item.id}`;
+  const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
+  const [uncertain, setUncertain] = useState(() => canBook && sessionStorage.getItem(attemptKey) !== null);
+  const [error, setError] = useState<{ status: Exclude<BookingResult['status'], 'created'>; from: string; to: string }>();
+  const bookingError = error && ((error.status !== 'busy' && error.status !== 'period') ||
+    (error.from === from && error.to === to)) ? error.status : undefined;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canBook || !session || !days || dateError(from, to, busy) || submitting.current || uncertain || bookingError) return;
+
+    submitting.current = true;
+    setPending(true);
+    try {
+      // Keep the guard if the page closes or the server's response never arrives.
+      sessionStorage.setItem(attemptKey, '1');
+      const result = await bookingClient.create({ equipment_id: item.id, start_date: from, end_date: to }, session.id);
+      sessionStorage.removeItem(attemptKey);
+      if (result.status === 'created') onCreated(result.booking);
+      else setError({ status: result.status, from, to });
+    } catch {
+      setUncertain(true);
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
+  }
 
   function updateDates(start: string, end = '') {
     for (const [key, value] of [['from', start], ['to', end]]) {
@@ -50,8 +128,10 @@ function BookingDates({ item, busy }: { item: Equipment; busy: BusyDateRange[] }
   }
 
   return (
-    <>
-      <BookingCalendar from={invalid ? '' : from} to={invalid ? '' : to} busy={busy} onSelect={selectDay} />
+    <form onSubmit={submit}>
+      <fieldset disabled={pending || uncertain} aria-label="Период аренды" className="min-w-0">
+        <BookingCalendar from={invalid ? '' : from} to={invalid ? '' : to} busy={busy} onSelect={selectDay} />
+      </fieldset>
       <p className="mt-2 text-sm text-muted-foreground">
         {from && !to && !invalid ? 'Выберите последний день. Для аренды на день выберите ту же дату.' : 'Выберите первый и последний день аренды.'}
       </p>
@@ -59,7 +139,7 @@ function BookingDates({ item, busy }: { item: Equipment; busy: BusyDateRange[] }
       <div className="mt-3 border-t border-border pt-3" aria-live="polite">
         {days > 0 ? (
           <>
-            <p className="flex flex-wrap justify-between gap-x-2 text-sm"><span>{from} — {to}</span><span>{days} {dayWord}</span></p>
+            <p className="flex flex-wrap justify-between gap-x-2 text-sm"><span>{from} — {to}</span><span>{duration(days)}</span></p>
             <dl className="mt-2 flex flex-wrap justify-between gap-x-2 font-semibold">
               <dt>Стоимость аренды</dt><dd>{currency.format(Math.round(Number(item.price_per_day) * 100) * days / 100)}</dd>
             </dl>
@@ -75,11 +155,30 @@ function BookingDates({ item, busy }: { item: Equipment; busy: BusyDateRange[] }
           {days ? <Link to={authLink(paths.login, pathname + search + '#booking')}>Войти для бронирования</Link> : 'Войти для бронирования'}
         </Button>
       )}
-      {session?.role === 'owner' && <p className="mt-3 text-sm text-muted-foreground">
-        {session.id === item.owner_id ? 'Это ваше оборудование.' : 'Бронирование доступно аккаунту арендатора.'}
+      {(own || session?.role === 'owner') && <p className="mt-3 text-sm text-muted-foreground">
+        {own ? bookingErrors.own : 'Бронирование доступно аккаунту арендатора.'}
       </p>}
+      {bookingError && <p role="alert" className="mt-3 text-sm text-destructive">{bookingErrors[bookingError]}</p>}
+      {uncertain && (
+        <div className="mt-3 text-sm">
+          <p role="alert">Не удалось узнать результат отправки. Заявка могла быть создана. Повторная отправка заблокирована.</p>
+          <Link to={paths.bookings} className="inline-flex min-h-11 items-center text-navy underline">Перейти в «Мои заявки»</Link>
+        </div>
+      )}
+      {sessionStatus === 'unavailable' && <p role="alert" className="mt-3 text-sm">Не удалось проверить сессию.</p>}
+      {(sessionStatus === 'unavailable' || bookingError === 'unauthorized') && (
+        <Button type="button" variant="ghost" className="mt-3 w-full" onClick={() => { setError(undefined); retrySession(); }}>
+          Проверить сессию
+        </Button>
+      )}
+      {canBook && !uncertain && (
+        <Button type="submit" disabled={!days || pending || Boolean(bookingError)} className="mt-4 w-full">
+          {pending ? 'Отправляем заявку…' : 'Отправить заявку'}
+        </Button>
+      )}
+      {pending && <span role="status" className="sr-only">Отправляем заявку…</span>}
       <p className="mt-3 text-center text-xs text-muted-foreground">Оплата и залог передаются владельцу</p>
-    </>
+    </form>
   );
 }
 
@@ -89,10 +188,13 @@ function EquipmentContent({ item }: { item: Equipment }) {
   const busy = useCatalogResource(catalogClient.busyRanges, item.id);
   const categories = useCatalogResource(loadCategories, '');
   const category = categories.status === 'ready' && categories.data.find(({ id }) => id === item.category_id);
+  const [booking, setBooking] = useState<BookingReceipt>();
 
   useEffect(() => {
     if (hash === '#booking') document.getElementById('booking')?.scrollIntoView();
   }, [hash, busy.status]);
+
+  if (booking && booking.renter_id === session?.id) return <BookingConfirmation title={item.title} booking={booking} />;
 
   return (
     <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_384px]">
@@ -108,7 +210,7 @@ function EquipmentContent({ item }: { item: Equipment }) {
       <section id="booking" aria-labelledby="booking-title" className="min-w-0 rounded-control border border-border p-4 sm:p-6">
         <h2 id="booking-title" className="text-xl font-semibold text-navy">Бронирование</h2>
         <p className="mt-2 border-b border-border pb-3 text-2xl font-bold text-navy">{currency.format(Number(item.price_per_day))} / день</p>
-        {busy.status === 'ready' ? <BookingDates item={item} busy={busy.data} /> : (
+        {busy.status === 'ready' ? <BookingDates key={session?.id} item={item} busy={busy.data} onCreated={setBooking} /> : (
           <>
             <p className="mt-3 text-sm">Залог {currency.format(Number(item.deposit))}</p>
             {busy.status === 'loading' ? <p className="mt-2 text-sm" role="status">Загружаем доступность…</p> : (

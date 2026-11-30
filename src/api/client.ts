@@ -1,5 +1,5 @@
-import { dateTime } from '../dates';
-import { AuthError, type AuthClient, type AuthField, type BusyDateRange, type Category, type Credentials, type Equipment, type EquipmentPage, type Session } from './types';
+import { dateTime, rentalDays } from '../dates';
+import { AuthError, type AuthClient, type AuthField, type BookingCreate, type BookingReceipt, type BookingResult, type BusyDateRange, type Category, type Credentials, type Equipment, type EquipmentPage, type Session } from './types';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 const tokenKey = 'aero.accessToken';
@@ -135,6 +135,44 @@ function isBusyRange(value: unknown): value is BusyDateRange {
   return isRecord(value) && typeof value.start_date === 'string' && typeof value.end_date === 'string' &&
     dateTime(value.start_date) <= dateTime(value.end_date);
 }
+
+function isBookingReceipt(value: unknown): value is BookingReceipt {
+  return isRecord(value) && typeof value.id === 'string' && Boolean(value.id) &&
+    typeof value.equipment_id === 'string' && typeof value.renter_id === 'string' &&
+    typeof value.start_date === 'string' && typeof value.end_date === 'string' &&
+    value.status === 'sent' && value.days === rentalDays(value.start_date, value.end_date) &&
+    typeof value.days === 'number' && value.days > 0 &&
+    isMoney(value.total_price) && isMoney(value.deposit_amount);
+}
+
+// shortcut: confirm the path and rejection codes when the booking router is published.
+export const bookingClient = {
+  async create(input: BookingCreate, renterId: string): Promise<BookingResult> {
+    const token = sessionStorage.getItem(tokenKey);
+    if (!token) return { status: 'unauthorized' };
+
+    const response = await request('/bookings', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    if (response.status === 401) return { status: 'unauthorized' };
+    if (response.status === 409) return { status: 'busy' };
+    if (response.status === 422) return { status: 'period' };
+    if (response.status === 403) {
+      const body: unknown = await response.json().catch(() => null);
+      return { status: isRecord(body) && body.detail === 'own_equipment' ? 'own' : 'forbidden' };
+    }
+    if (!response.ok) throw new Error(`Booking HTTP ${response.status}`);
+
+    const body = await readJson(response);
+    if (!isBookingReceipt(body) || body.equipment_id !== input.equipment_id || body.renter_id !== renterId ||
+      body.start_date !== input.start_date || body.end_date !== input.end_date) {
+      throw new Error('Invalid booking receipt');
+    }
+    return { status: 'created', booking: body };
+  },
+};
 
 async function getCatalogJson(path: string, signal: AbortSignal): Promise<unknown> {
   const response = await request(path, { signal });
