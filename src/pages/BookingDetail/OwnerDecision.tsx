@@ -64,6 +64,26 @@ export function OwnerDecision({ booking, pending, decide, compact }: {
 }) {
   const { id, status } = booking;
   const note = ownerRequestNote(booking);
+  const hasDeposit = Number(booking.deposit_amount) > 0;
+  if (!compact && (status === 'confirmed' || status === 'active')) {
+    const handoff = status === 'confirmed';
+    return (
+      <>
+        <p className="text-sm">
+          {handoff
+            ? 'Отметьте выдачу после передачи оборудования арендатору.'
+            : 'Отметьте возврат после получения оборудования от арендатора.'}
+          {hasDeposit && (handoff
+            ? ' Получение залога фиксируется вместе с выдачей.'
+            : ' Верните залог арендатору полностью.')}
+        </p>
+        <Button disabled={pending !== null} aria-busy={pending === id}
+          onClick={() => decide(id, handoff ? 'active' : 'completed')}>
+          {handoff ? (hasDeposit ? 'Отметить выдачу и залог' : 'Отметить выдачу') : 'Отметить возврат'}
+        </Button>
+      </>
+    );
+  }
   if (status !== 'sent') return note && <p className="text-sm">{note}</p>;
 
   const suffix = compact ? '' : ' заявку';

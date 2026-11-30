@@ -17,6 +17,12 @@ const reasons: Record<string, string> = {
 };
 const eventTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const panel = 'rounded-control border border-border p-4 md:p-6';
+const depositLabels: Record<string, string> = {
+  pending: 'Ожидается залог',
+  held: 'Залог получен',
+  returned: 'Залог возвращён',
+  withheld: 'Залог удержан',
+};
 
 export function BookingDetailsContent({ booking, ownerDecision }: {
   booking: BookingData;
@@ -24,6 +30,8 @@ export function BookingDetailsContent({ booking, ownerDecision }: {
 }) {
   const history = [...booking.status_history].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const reason = booking.cancel_reason;
+  const hasDeposit = Number(booking.deposit_amount) > 0;
+  const depositStatus = booking.deposit_status;
 
   return (
     <div className={`grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(272px,384px)] md:gap-6 ${ownerDecision ? 'max-md:rounded-control max-md:border max-md:border-border max-md:bg-background max-md:p-4 max-md:[&>section]:border-0 max-md:[&>section]:p-0' : ''}`}>
@@ -50,8 +58,11 @@ export function BookingDetailsContent({ booking, ownerDecision }: {
         <dl className="mt-4 grid gap-3 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-x-3">
           <div><dt>Цена за день</dt><dd>{bookingMoney(booking.price_per_day)}</dd></div>
           <div className="border-t border-border pt-3"><dt>Стоимость аренды</dt><dd className="font-semibold">{bookingMoney(booking.total_price)}</dd></div>
-          <div><dt>Залог</dt><dd>{bookingMoney(booking.deposit_amount)}</dd></div>
+          <div><dt>Залог</dt><dd>{hasDeposit ? bookingMoney(booking.deposit_amount) : 'Без залога'}</dd></div>
         </dl>
+        {hasDeposit && depositStatus && Object.hasOwn(depositLabels, depositStatus) && (
+          <p className="mt-3 text-sm text-muted-foreground">{depositLabels[depositStatus]}</p>
+        )}
       </section>
       {ownerDecision && (
         <section className={`${panel} grid gap-3 md:col-start-2 md:row-start-1`}>

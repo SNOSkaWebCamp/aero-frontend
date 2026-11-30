@@ -117,6 +117,7 @@ export interface BookingHistoryEntry {
 
 export interface BookingDetail extends BookingSummary {
   price_per_day: string;
+  deposit_status?: string;
   cancel_reason: string | null;
   status_history: BookingHistoryEntry[];
 }

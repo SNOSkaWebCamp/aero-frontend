@@ -161,6 +161,7 @@ function isHistoryEntry(value: unknown): value is BookingHistoryEntry {
 function isBookingDetail(value: unknown): value is BookingDetail {
   return isRecord(value) && isMoney(value.price_per_day) &&
     (value.cancel_reason === null || typeof value.cancel_reason === 'string') &&
+    (value.deposit_status === undefined || typeof value.deposit_status === 'string') &&
     Array.isArray(value.status_history) && value.status_history.every(isHistoryEntry) && isBookingSummary(value);
 }
 
@@ -198,7 +199,7 @@ export const bookingClient = {
       Array.isArray(body) && body.every(isBookingSummary),
     );
   },
-  async decide(id: string, decision: 'confirmed' | 'cancelled') {
+  async decide(id: string, decision: 'confirmed' | 'cancelled' | 'active' | 'completed') {
     const token = sessionStorage.getItem(tokenKey);
     if (!token) return 'unauthorized';
 
@@ -206,8 +207,8 @@ export const bookingClient = {
     const response = await request(`/bookings/${encodeURIComponent(id)}/status`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(decision === 'confirmed' ? { to_status: decision } :
-        { to_status: decision, cancel_reason: 'rejected_by_owner' }),
+      body: JSON.stringify(decision === 'cancelled' ? { to_status: decision, cancel_reason: 'rejected_by_owner' } :
+        { to_status: decision }),
     });
     if (response.status === 401) return 'unauthorized';
     if (response.status === 403) return 'forbidden';
