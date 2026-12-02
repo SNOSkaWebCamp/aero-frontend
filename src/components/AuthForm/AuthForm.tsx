@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AuthError, type AuthField, type UserRole } from '../../api/types';
 import { useAuth } from '../../hooks/useAuth';
@@ -10,9 +10,9 @@ import { RadioGroup, RadioGroupItem } from '../ui/RadioGroup';
 type FieldErrors = Partial<Record<AuthField, string>>;
 
 const validationMessages: Record<AuthField, string> = {
-  name: 'Введите имя длиной до 255 символов.',
-  email: 'Введите корректный email.',
-  password: 'Введите пароль длиной от 8 до 128 символов.',
+  name: 'Укажите имя, чтобы мы знали, как к вам обращаться.',
+  email: 'Проверьте адрес. Например, name@example.com.',
+  password: 'Пароль должен быть от 8 до 128 символов.',
   role: 'Выберите роль.',
 };
 
@@ -55,7 +55,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
 
@@ -66,7 +66,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     const fields: FieldErrors = {};
     setFormError('');
     if (registering && (!normalizedName || [...normalizedName].length > 255)) {
-      fields.name = validationMessages.name;
+      fields.name = normalizedName ? 'Имя слишком длинное. Введите до 255 символов.' : validationMessages.name;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       fields.email = validationMessages.email;
@@ -129,27 +129,27 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   }
 
   return (
-    <section className="auth-card" aria-labelledby="auth-title">
-      <div className="auth-card__header">
-        <h1 id="auth-title">{title}</h1>
-        <p>{registering ? 'Выберите роль и создайте аккаунт.' : loginHint}</p>
+    <section className="mx-auto w-full max-w-sm rounded-xl border border-border bg-background px-[22px] py-6 shadow-sm md:px-6" aria-labelledby="auth-title">
+      <div className="mb-7 grid gap-2">
+        <h1 id="auth-title" className="text-[32px] leading-tight font-bold tracking-tight">{title}</h1>
+        <p className="text-sm text-muted-foreground">{registering ? 'Выберите роль и создайте аккаунт.' : loginHint}</p>
       </div>
-      <form className="auth-form" onSubmit={handleSubmit} noValidate>
-        {formError && <p className="form-error auth-form__error" role="alert">{formError}</p>}
+      <form className="grid gap-5" onSubmit={handleSubmit} aria-describedby={formError ? 'auth-form-error' : undefined} noValidate>
+        {formError && <p id="auth-form-error" className="text-[13px] leading-[18px] wrap-anywhere text-destructive rounded-control border border-rose-200 bg-rose-50 px-3 py-2.5" role="alert">{formError}</p>}
         {registering && (
-          <div className="auth-field">
-            <label htmlFor="auth-name">Имя</label>
+          <div className="grid min-w-0 gap-2">
+            <label className="text-sm font-semibold" htmlFor="auth-name">Имя</label>
             <Input
               id="auth-name" name="name" autoComplete="name" placeholder="Как к вам обращаться"
               value={name} onChange={(event) => { setName(event.target.value); clearError('name'); }}
               readOnly={busy} required aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'auth-name-error' : undefined}
             />
-            {errors.name && <p id="auth-name-error" className="form-error" role="alert">{errors.name}</p>}
+            {errors.name && <p id="auth-name-error" className="text-[13px] leading-[18px] wrap-anywhere text-destructive" role="alert">{errors.name}</p>}
           </div>
         )}
-        <div className="auth-field">
-          <label htmlFor="auth-email">Email</label>
+        <div className="grid min-w-0 gap-2">
+          <label className="text-sm font-semibold" htmlFor="auth-email">Email</label>
           <Input
             id="auth-email" name="email" type="email" autoComplete="email" placeholder="name@example.com"
             spellCheck={false} autoCapitalize="none"
@@ -157,10 +157,10 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             readOnly={busy} required aria-invalid={Boolean(errors.email)}
             aria-describedby={errors.email ? 'auth-email-error' : undefined}
           />
-          {errors.email && <p id="auth-email-error" className="form-error" role="alert">{errors.email}</p>}
+          {errors.email && <p id="auth-email-error" className="text-[13px] leading-[18px] wrap-anywhere text-destructive" role="alert">{errors.email}</p>}
         </div>
-        <div className="auth-field">
-          <label htmlFor="auth-password">Пароль</label>
+        <div className="grid min-w-0 gap-2">
+          <label className="text-sm font-semibold" htmlFor="auth-password">Пароль</label>
           <Input
             id="auth-password" name="password" type="password"
             autoComplete={registering ? 'new-password' : 'current-password'}
@@ -170,14 +170,14 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             aria-describedby={errors.password ? 'auth-password-error' : registering ? 'auth-password-hint' : undefined}
           />
           {errors.password ? (
-            <p id="auth-password-error" className="form-error" role="alert">{errors.password}</p>
-          ) : registering && <p id="auth-password-hint" className="field-hint">Минимум 8 символов</p>}
+            <p id="auth-password-error" className="text-[13px] leading-[18px] wrap-anywhere text-destructive" role="alert">{errors.password}</p>
+          ) : registering && <p id="auth-password-hint" className="text-[13px] leading-[18px] font-normal wrap-anywhere text-muted-foreground">Минимум 8 символов</p>}
         </div>
         {registering && (
-          <div className="auth-field">
-            <span id="auth-role-label" className="auth-field__label">Роль в AERO</span>
+          <div className="grid min-w-0 gap-2">
+            <span id="auth-role-label" className="text-sm font-semibold">Роль в AERO</span>
             <RadioGroup
-              className="role-group" value={role} name="role" required disabled={busy}
+              value={role} name="role" required disabled={busy}
               aria-labelledby="auth-role-label" aria-invalid={Boolean(errors.role)}
               aria-describedby={errors.role ? 'auth-role-error' : undefined}
               onValueChange={(value) => {
@@ -188,27 +188,28 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               }}
             >
               {roles.map((option) => (
-                <div className="role-option" data-selected={role === option.value} key={option.value}>
+                <div className="grid grid-cols-[auto_1fr] items-center rounded-control border border-border data-[selected=true]:border-primary data-[selected=true]:bg-gray-100" data-selected={role === option.value} key={option.value}>
                   <RadioGroupItem
+                    className="ml-3"
                     value={option.value} id={`auth-role-${option.value}`}
                     aria-labelledby={`auth-role-${option.value}-title`}
                     aria-describedby={`auth-role-${option.value}-description`}
                   />
-                  <label htmlFor={`auth-role-${option.value}`}>
+                  <label className="grid cursor-pointer gap-1 px-3 py-2.5 text-sm font-semibold" htmlFor={`auth-role-${option.value}`}>
                     <span id={`auth-role-${option.value}-title`}>{option.title}</span>
-                    <span id={`auth-role-${option.value}-description`} className="field-hint">{option.description}</span>
+                    <span id={`auth-role-${option.value}-description`} className="text-[13px] leading-[18px] font-normal wrap-anywhere text-muted-foreground">{option.description}</span>
                   </label>
                 </div>
               ))}
             </RadioGroup>
-            {errors.role && <p id="auth-role-error" className="form-error" role="alert">{errors.role}</p>}
+            {errors.role && <p id="auth-role-error" className="text-[13px] leading-[18px] wrap-anywhere text-destructive" role="alert">{errors.role}</p>}
           </div>
         )}
-        <Button type="submit" className="auth-primary" disabled={busy}>
+        <Button type="submit" className="mt-1 w-full" disabled={busy} aria-busy={busy}>
           {registering ? (busy ? 'Создаём аккаунт…' : 'Создать аккаунт') : (busy ? 'Входим…' : 'Войти')}
         </Button>
       </form>
-      <p className="auth-card__footer">
+      <p className="mt-5 text-sm text-muted-foreground [&_a]:font-semibold">
         {registering ? (
           <>Уже есть аккаунт? <Link to={loginUrl}>Войти</Link></>
         ) : (
