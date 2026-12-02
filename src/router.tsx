@@ -1,11 +1,14 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
-import { PlaceholderPage } from './components/layout/PlaceholderPage';
+import { RouteMessage } from './components/layout/RouteMessage';
 import { GuestRoute, RequireAccess } from './components/layout/RouteAccess';
 import { Catalog } from './pages/Catalog';
-import { Dashboard } from './pages/Dashboard';
+import { BookingDetailPage } from './pages/BookingDetail/BookingDetail';
+import { OwnerRequests } from './pages/Dashboard/OwnerRequests';
+import { RenterBookings } from './pages/Dashboard/RenterBookings';
 import { EquipmentDetail } from './pages/EquipmentDetail';
 import { Login } from './pages/Login';
+import { EquipmentEditor } from './pages/MyEquipment/EquipmentEditor';
 import { MyEquipment } from './pages/MyEquipment';
 import { Register } from './pages/Register';
 import { paths } from './routes';
@@ -27,17 +30,17 @@ export const router = createBrowserRouter([
       {
         element: <RequireAccess />,
         children: [
-          { path: paths.bookings, element: <Dashboard role="renter" /> },
-          { path: paths.booking, element: <PlaceholderPage title="Детали заявки" /> },
-          { path: paths.ownerRequests, element: <Dashboard role="owner" /> },
+          { path: paths.bookings, element: <RenterBookings /> },
+          { path: paths.booking, element: <BookingDetailPage /> },
+          { path: paths.ownerRequests, element: <OwnerRequests /> },
           { path: paths.ownerEquipment, element: <MyEquipment /> },
-          { path: paths.newEquipment, element: <MyEquipment action="create" /> },
-          { path: paths.editEquipment, element: <MyEquipment action="edit" /> },
+          { path: paths.newEquipment, element: <EquipmentEditor /> },
+          { path: paths.editEquipment, element: <EquipmentEditor /> },
         ],
       },
       {
         path: '*',
-        element: <PlaceholderPage title="Страница не найдена" description="Проверьте адрес или вернитесь в каталог." />,
+        element: <RouteMessage title="Страница не найдена" description="Проверьте адрес или вернитесь в каталог." />,
       },
     ],
   },

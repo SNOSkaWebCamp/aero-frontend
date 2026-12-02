@@ -2,7 +2,8 @@ import { createContext, useContext } from 'react';
 import type { Credentials, Registration, Session } from '../api/types';
 
 export interface AuthContextValue {
-  checkingSession: boolean;
+  sessionStatus: 'checking' | 'ready' | 'unavailable';
+  retrySession(): void;
   session: Session | null;
   login(input: Credentials): Promise<void>;
   register(input: Registration): Promise<void>;
